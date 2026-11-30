@@ -167,7 +167,14 @@ describe('Cambio de usuario en el mismo navegador', () => {
     expect(await screen.findByText('ruta:/login')).toBeInTheDocument();
     // Nada de la sesión anterior queda en la caché (ni su lista ni el catálogo que vio).
     expect(queryClient.getQueryData(queryKeys.favorites.all)).toBeUndefined();
-    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+    // Lo único que puede haber es lo que ha pedido DESPUÉS la pantalla de login: la configuración pública del
+    // CAPTCHA (`GET /api/auth/captcha`), que no es de ninguna sesión. Nada más.
+    const remainingKeys = queryClient
+      .getQueryCache()
+      .getAll()
+      .map((query) => query.queryKey)
+      .filter((key) => JSON.stringify(key) !== JSON.stringify(queryKeys.captcha.config));
+    expect(remainingKeys).toEqual([]);
 
     await user.type(screen.getByLabelText('Correo electrónico'), bea.email);
     await user.type(screen.getByLabelText('Contraseña'), 'una-contraseña-cualquiera');

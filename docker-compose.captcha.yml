@@ -1,0 +1,62 @@
+# ===================================================================
+# StreamBox con CAPTCHA (Cloudflare Turnstile): archivo EXTRA que se suma
+# a docker-compose.yml. No se usa solo.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.captcha.yml up -d --build
+#   docker compose -f docker-compose.yml -f docker-compose.captcha.yml down
+#
+# Necesita en el .env (ver .env.example) STREAMBOX_CAPTCHA_SITE_KEY y
+# STREAMBOX_CAPTCHA_SECRET_KEY; sin ellas compose se niega a arrancar. Para
+# probar en local valen las claves de PRUEBA de Cloudflare (no son
+# secretas): sitio 1x00000000000000000000AA y secreta
+# 1x0000000000000000000000000000000AA.
+#
+# Por qué un archivo aparte y no un cambio en docker-compose.yml:
+#
+# El backend comprueba cada token con Cloudflare
+# (https://challenges.cloudflare.com/turnstile/v0/siteverify), así que
+# necesita salida a Internet. En docker-compose.yml todas sus redes son
+# "internal" a propósito: si alguien lograra ejecutar código en el backend,
+# no podría descargar herramientas ni sacar datos a un servidor suyo. Quitar
+# "internal" de app-network le daría esa salida también a nginx y la dejaría
+# puesta para todo el mundo aunque no use el CAPTCHA. En su lugar:
+#
+#   - docker-compose.yml deja el CAPTCHA desactivado (valor fijo) y no cambia
+#     nada: quien no lo necesita conserva el backend sin salida a Internet;
+#   - este archivo, solo si se pide, añade al backend UNA red propia con
+#     salida (captcha-egress), en la que no hay ningún otro contenedor (ni
+#     nginx ni la base de datos ni Mailpit pueden usarla para salir), y
+#     activa el CAPTCHA con sus claves.
+#
+# Lo que NO hace (riesgo aceptado, y siguiente paso si se despliega de
+# verdad): la red de salida no se limita a Cloudflare; Docker no filtra por
+# dominio. Lo más estricto sería un proxy de salida con lista blanca (p. ej.
+# Squid con "acl dstdomain challenges.cloudflare.com" y solo CONNECT al 443)
+# en esta red, el backend sin salida directa y configurado para usar ese
+# proxy, o reglas de cortafuegos del anfitrión. Se deja así porque es una
+# opción explícita (no la que se usa por defecto) y documentada.
+#
+# El backend sigue sin publicar ningún puerto: una red no interna da
+# SALIDA, no entrada desde fuera (eso solo lo hacen los "ports").
+# ===================================================================
+
+services:
+  backend:
+    environment:
+      # Gana al "false" de docker-compose.yml (compose fusiona las variables
+      # y la del archivo posterior manda).
+      STREAMBOX_CAPTCHA_ENABLED: "true"
+      STREAMBOX_CAPTCHA_SITE_KEY: ${STREAMBOX_CAPTCHA_SITE_KEY:?Falta STREAMBOX_CAPTCHA_SITE_KEY (clave de sitio de Cloudflare Turnstile; ver .env.example).}
+      STREAMBOX_CAPTCHA_SECRET_KEY: ${STREAMBOX_CAPTCHA_SECRET_KEY:?Falta STREAMBOX_CAPTCHA_SECRET_KEY (clave secreta de Cloudflare Turnstile; ver .env.example).}
+      # Dominio de la web que se exige en la respuesta de Cloudflare; vacío =
+      # no se comprueba (lo correcto con las claves de prueba).
+      STREAMBOX_CAPTCHA_ALLOWED_HOSTNAMES: ${STREAMBOX_CAPTCHA_ALLOWED_HOSTNAMES:-}
+    networks:
+      # Se SUMA a las tres redes internas de docker-compose.yml (db-network,
+      # app-network y mail-network), que no cambian.
+      - captcha-egress
+
+networks:
+  # Red NO interna (con salida a Internet) exclusiva del backend, para
+  # siteverify. Ningún otro servicio se conecta a ella.
+  captcha-egress: {}

@@ -7,7 +7,10 @@ import { Button } from '../components/Button';
 import { FormAlert } from '../components/FormAlert';
 import { FormField } from '../components/FormField';
 import { ResendNotice } from '../components/ResendVerification';
+import { CaptchaField } from '../components/TurnstileWidget';
 import { useAuth } from '../context/AuthContext';
+import { useCaptcha } from '../hooks/useCaptcha';
+import type { CaptchaErrorOutcome } from '../hooks/useCaptcha';
 import { useCountdown } from '../hooks/useCountdown';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useResendVerification } from '../hooks/useResendVerification';
@@ -31,6 +34,33 @@ const FORGOT_PASSWORD_PATH = '/recuperar-contrasena';
 
 /** Clases de los enlaces de texto, iguales que los de registro y `/verificar-email`. */
 const TEXT_LINK = 'focus-ring font-semibold text-accent underline-offset-2 hover:underline';
+
+/**
+ * Aviso de cada error del CAPTCHA en el login (decidido por `code`). Ninguno gasta
+ * intentos de la cuenta, así que no llevan el aviso de intentos restantes ni la
+ * pista del correo sin confirmar: no dicen nada de la cuenta.
+ *
+ * `unavailable` (503) no manda esperar sin más: el botón vuelve a funcionar en
+ * cuanto el widget da otro token, y un fallo pasajero de Cloudflare se arregla
+ * reintentando; solo si se repite tiene sentido esperar. `required-no-widget` es
+ * el `CAPTCHA_REQUIRED` sin clave con la que pintar el widget (ver `useCaptcha`):
+ * no puede decir «completa la verificación de abajo» porque no la hay.
+ */
+const CAPTCHA_ERROR_MESSAGES: Record<CaptchaErrorOutcome, string> = {
+  required: 'Por seguridad, completa la verificación de abajo y vuelve a pulsar «Iniciar sesión».',
+  'required-no-widget':
+    'Por seguridad, ahora hace falta una verificación para iniciar sesión, pero no está disponible en este momento. ' +
+    'Inténtalo de nuevo más tarde.',
+  invalid:
+    'La verificación de seguridad no es válida o ha caducado. Espera a que se complete de nuevo y vuelve a pulsar «Iniciar sesión».',
+  unavailable:
+    'No hemos podido comprobar la verificación de seguridad. Cuando vuelva a completarse, pulsa de nuevo «Iniciar sesión»; ' +
+    'si sigue fallando, espera unos minutos.',
+};
+
+/** Qué hacer mientras el widget no ha dado su token (lo que se lee si se pulsa «Iniciar sesión» antes de tiempo). */
+const CAPTCHA_WAITING_TEXT =
+  'Para iniciar sesión, completa la verificación. Suele hacerse sola en unos segundos; si aparece una casilla, márcala.';
 
 /**
  * Texto del aviso de intentos restantes, con singular y plural.
@@ -211,6 +241,18 @@ function hintEmailFor(email: string): string | null {
  *   `CSRF_REJECTED`); el login ya no tiene ningún 403 propio.
  * - Red caída / 5xx / otros: el mensaje que ya prepara `apiFetch`, sin pista
  *   (el fallo no tiene que ver con la cuenta).
+ * - CAPTCHA (Cloudflare Turnstile, ver `hooks/useCaptcha`): el primer envío va
+ *   SIEMPRE sin token, porque el cliente no puede saber cuándo se exigirá
+ *   (depende de los fallos de la cuenta, de la IP y del tráfico global). Si el
+ *   servidor contesta 400 `CAPTCHA_REQUIRED`, aparece la «Verificación de
+ *   seguridad» y se queda ya en la pantalla; desde entonces cada envío lleva el
+ *   token y, tras cada uno, el widget se reinicia (un solo uso). El botón no se
+ *   bloquea por el CAPTCHA: pulsarlo sin token (con los campos rellenos) no envía
+ *   nada y lleva el foco al bloque, que dice qué falta; sin clave con la que
+ *   pintar el widget se envía igual y decide el servidor. 400
+ *   `CAPTCHA_INVALID` y 503 `CAPTCHA_UNAVAILABLE` tienen su propio aviso. Ninguno
+ *   gasta intentos, así que van sin intentos restantes ni pista. Sin CAPTCHA
+ *   activado, nada de esto se ve ni se descarga.
  *
  * `login()` del contexto hace la llamada y abre la sesión: `RedirectIfAuthenticated`
  * (en `App.tsx`) se encarga de llevar al usuario a la portada.
@@ -237,6 +279,8 @@ export function LoginPage() {
     setError('');
     setHintEmail(null);
   });
+  // El login no pide CAPTCHA de entrada: solo cuando el servidor responde `CAPTCHA_REQUIRED`.
+  const captcha = useCaptcha({ action: 'login', requiredFromStart: false });
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -248,12 +292,19 @@ export function LoginPage() {
       setError('Introduce tu correo electrónico y tu contraseña.');
       return;
     }
+    // Los campos están bien pero falta el token: no se envía y el foco va a la «Verificación de seguridad».
+    if (captcha.holdForToken()) return;
     setLoading(true);
+    // El token es de un solo uso: tras este envío (salga lo que salga) ya no vale.
+    const captchaToken = captcha.token ?? undefined;
     try {
       // El servidor fija la cookie de sesión (HttpOnly); no hay token que guardar.
-      await login(trimmedEmail, password);
+      await login(trimmedEmail, password, captchaToken);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
+      const captchaError = captcha.handleError(err);
+      if (captchaError) {
+        setError(CAPTCHA_ERROR_MESSAGES[captchaError]);
+      } else if (err instanceof ApiError && err.status === 401) {
         setError('Correo o contraseña incorrectos.');
         setRemainingAttempts(err.remainingAttempts);
         setHintEmail(hintEmailFor(trimmedEmail));
@@ -266,6 +317,7 @@ export function LoginPage() {
         setError(getErrorMessage(err));
       }
     } finally {
+      if (captchaToken !== undefined) captcha.consumeToken();
       setLoading(false);
     }
   };
@@ -311,6 +363,8 @@ export function LoginPage() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
+        <CaptchaField captcha={captcha} waitingText={CAPTCHA_WAITING_TEXT} />
+        {/* Sin `inactive` por el CAPTCHA: se puede pulsar siempre y, si falta el token, se dice al pulsar. */}
         <Button type="submit" pending={loading} inactive={blocked} className="mt-2 w-full">
           {loading ? 'Entrando...' : blocked ? `Reintentar en ${formatWaitTime(remaining)}` : 'Iniciar sesión'}
         </Button>

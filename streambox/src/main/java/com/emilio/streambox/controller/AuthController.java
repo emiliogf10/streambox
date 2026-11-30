@@ -116,7 +116,15 @@ public class AuthController {
                     + "contraseña vacía o de más de 1024 caracteres; MALFORMED_REQUEST: un campo que no "
                     + "es texto, p. ej. la contraseña como número). No "
                     + "gasta intento de la cuenta. En el login no se aplica la política de longitud del "
-                    + "registro: las cuentas antiguas siguen pudiendo entrar"),
+                    + "registro: las cuentas antiguas siguen pudiendo entrar. Con el CAPTCHA activado "
+                    + "(GET /api/auth/captcha): CAPTCHA_REQUIRED si este intento necesita captchaToken y no "
+                    + "lo trae (por defecto, desde 3 fallos en el contador de la cuenta, de 10 logins fallidos desde "
+                    + "esta IP o de 100 en toda la aplicación en 15 minutos; solo un navegador con una "
+                    + "cookie streambox_device válida queda libre de las dos últimas y lo ve únicamente por "
+                    + "los fallos de su propio contador), y "
+                    + "CAPTCHA_INVALID si el token no vale (falso, caducado, ya usado, de otro dominio o de "
+                    + "otro formulario). Ninguno de los dos gasta intento ni comprueba la contraseña, y son "
+                    + "iguales exista o no el email. Si no hace falta, captchaToken se ignora"),
             @ApiResponse(responseCode = "401", description = "Credenciales incorrectas (código "
                     + "INVALID_CREDENTIALS, mensaje «Email o contraseña incorrectos»). El cuerpo incluye "
                     + "remainingAttempts: intentos que le quedan a la cuenta ya descontado este fallo "
@@ -135,7 +143,11 @@ public class AuthController {
                     + "válida para la cuenta ni a una IP desde la que el titular ya inició "
                     + "sesión con éxito, que tienen su propio contador con los mismos límites). "
                     + "Código RATE_LIMIT_EXCEEDED: demasiadas peticiones de "
-                    + "login desde esta IP")
+                    + "login desde esta IP"),
+            @ApiResponse(responseCode = "503", description = "Código CAPTCHA_UNAVAILABLE: el intento "
+                    + "necesitaba CAPTCHA y no se ha podido comprobar con Cloudflare (no responde o devuelve "
+                    + "un error). No se ha comprobado la contraseña ni se ha gastado intento; reintentar "
+                    + "más tarde con un token nuevo")
     })
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Parameter(name = AuthCookieService.DEVICE_COOKIE_NAME, in = ParameterIn.COOKIE, required = false,
@@ -151,8 +163,8 @@ public class AuthController {
                 httpRequest, AuthCookieService.DEVICE_COOKIE_NAME, DeviceCookieService.MAX_CANDIDATES);
         // getRemoteAddr() y no X-Forwarded-For: en prod la cabecera solo la
         // aplica Spring (forward-headers-strategy=native) y no se puede falsificar.
-        SessionTokens tokens = authenticationService.login(
-                request.getEmail(), request.getPassword(), httpRequest.getRemoteAddr(), deviceCookies);
+        SessionTokens tokens = authenticationService.login(request.getEmail(), request.getPassword(),
+                httpRequest.getRemoteAddr(), deviceCookies, request.getCaptchaToken());
         response.addHeader(HttpHeaders.SET_COOKIE, authCookieService.sessionCookie(tokens.accessToken()));
         response.addHeader(HttpHeaders.SET_COOKIE, authCookieService.refreshCookie(tokens.refreshToken()));
         if (tokens.deviceToken() != null) {

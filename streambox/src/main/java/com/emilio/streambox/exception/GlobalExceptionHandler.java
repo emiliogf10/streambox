@@ -211,6 +211,38 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     /**
+     * Petición que necesita CAPTCHA y no trae token: 400 {@code CAPTCHA_REQUIRED}
+     * (ver {@link com.emilio.streambox.dto.ErrorCode#CAPTCHA_REQUIRED} para el
+     * porqué del 400).
+     */
+    @ExceptionHandler(CaptchaRequiredException.class)
+    public ResponseEntity<ErrorResponse> handleCaptchaRequired(
+            CaptchaRequiredException exception, HttpServletRequest request) {
+        return buildErrorResponse(HttpStatus.BAD_REQUEST, ErrorCode.CAPTCHA_REQUIRED,
+                CaptchaRequiredException.MESSAGE, request);
+    }
+
+    /** Token de CAPTCHA que no vale: 400 {@code CAPTCHA_INVALID}, mismo cuerpo siempre. */
+    @ExceptionHandler(CaptchaInvalidException.class)
+    public ResponseEntity<ErrorResponse> handleCaptchaInvalid(
+            CaptchaInvalidException exception, HttpServletRequest request) {
+        return buildErrorResponse(HttpStatus.BAD_REQUEST, ErrorCode.CAPTCHA_INVALID,
+                CaptchaInvalidException.MESSAGE, request);
+    }
+
+    /**
+     * No se pudo comprobar el CAPTCHA con Cloudflare: 503
+     * {@code CAPTCHA_UNAVAILABLE}. El mensaje es la constante fija, nunca el de
+     * una excepción (el motivo ya quedó en un WARN del verificador).
+     */
+    @ExceptionHandler(CaptchaUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleCaptchaUnavailable(
+            CaptchaUnavailableException exception, HttpServletRequest request) {
+        return buildErrorResponse(HttpStatus.SERVICE_UNAVAILABLE, ErrorCode.CAPTCHA_UNAVAILABLE,
+                CaptchaUnavailableException.MESSAGE, request);
+    }
+
+    /**
      * Refresh token que no sirve para renovar la sesión: 401 {@code SESSION_EXPIRED},
      * mismo cuerpo en todos los casos. Las cookies borradas las añade
      * {@code AuthController} antes de relanzar la excepción.

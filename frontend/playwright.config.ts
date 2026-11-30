@@ -176,6 +176,11 @@ export default defineConfig({
         // Sin SMTP: con el perfil `e2e` el arranque falla a propósito si hay `spring.mail.host` (los correos
         // deben quedarse en la bandeja en memoria). Vacío aquí, por si la terminal heredara uno.
         SPRING_MAIL_HOST: '',
+        // Sin CAPTCHA (Cloudflare Turnstile): la suite no debe depender de Cloudflare ni de la red. Se fija aquí
+        // y no se confía en el valor por defecto porque el proceso hereda `process.env`, y una terminal con
+        // `STREAMBOX_CAPTCHA_ENABLED=true` haría que el registro y el login de toda la batería pidieran el widget.
+        // Con el CAPTCHA desactivado, `GET /api/auth/captcha` dice `enabled: false` y la interfaz queda como sin él.
+        STREAMBOX_CAPTCHA_ENABLED: 'false',
       },
     },
     {

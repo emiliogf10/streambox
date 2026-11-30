@@ -182,7 +182,12 @@ import com.emilio.streambox.security.ratelimit.SlidingWindowCounter.Reservation;
  * Exige co-localización con la víctima y unos 6 intentos por sonda (5 para
  * llenar el contador de la cuenta más el de comprobación). Lo que filtra es
  * solo que esa cuenta existe y se usó desde esa IP; no hay fuga de
- * contraseñas. (b) <b>Doble
+ * contraseñas. Con el CAPTCHA del login activado, la sonda baja a unos 4
+ * intentos (3 llenan la señal de la cuenta: la IP desconocida recibe 400
+ * {@code CAPTCHA_REQUIRED} y la conocida no), pero sigue siendo una sonda
+ * <b>por cuenta</b> que gasta intentos de esa cuenta; las señales por IP y
+ * global del CAPTCHA tratan igual a una IP conocida y no añaden ningún
+ * oráculo (ver {@code LoginCaptchaPolicy}). (b) <b>Doble
  * presupuesto de fuerza bruta en esa IP:</b> hay dos contadores distintos
  * (el de la cuenta, 5 fallos, mientras la IP era desconocida; y el de
  * (email, IP), otros 5, desde que el titular la «conoce»), de modo que en una
@@ -299,6 +304,42 @@ public class LoginAttemptService {
         Reservation reservation = counter.reserve(counterKey, maxFailures)
                 .orElseThrow(() -> alreadyLocked(counter, counterKey));
         return new LoginAttempt(key, client, known, reservation, deviceId);
+    }
+
+    /**
+     * Fallos que tiene ahora el contador que usaría
+     * {@link #reserveAttempt(String, String, String)} con estos datos, sin
+     * reservar nada.
+     *
+     * <p>
+     * Lo usa {@code LoginCaptchaPolicy} para decidir, <b>antes</b> de reservar
+     * el intento, si el login tiene que traer CAPTCHA: así un CAPTCHA que falta
+     * o no vale no gasta intento. Elige el contador con las mismas reglas que
+     * la reserva (dispositivo, IP conocida o cuenta), de modo que la decisión
+     * del CAPTCHA y la del bloqueo miran siempre los mismos fallos. No es
+     * atómico con la reserva; no hace falta, porque el límite real lo sigue
+     * poniendo la reserva.
+     * </p>
+     *
+     * <p>
+     * A propósito solo devuelve el número, no <i>qué</i> contador es: la
+     * política del CAPTCHA no debe tratar distinto a una IP conocida en las
+     * señales por IP y global (ver «Por qué la IP conocida no libra» en
+     * {@code LoginCaptchaPolicy}).
+     * </p>
+     *
+     * @param email    email del login
+     * @param ip       dirección remota del cliente ({@code getRemoteAddr()})
+     * @param deviceId id de una cookie de dispositivo ya validada, o {@code null}
+     * @return fallos dentro de la ventana en ese contador (de 0 a
+     *         {@code maxFailures})
+     */
+    public int currentFailures(String email, String ip, String deviceId) {
+        String key = normalize(email);
+        String client = ClientAddress.counterKey(ip);
+        boolean known = deviceId == null && knownIps.isKnown(key, client);
+        LoginAttempt probe = new LoginAttempt(key, client, known, null, deviceId);
+        return counterOf(probe).count(counterKeyOf(probe));
     }
 
     /**

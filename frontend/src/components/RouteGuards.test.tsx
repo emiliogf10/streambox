@@ -379,10 +379,14 @@ describe('RedirectIfAuthenticated', () => {
         expect(email).toHaveValue('ana@example.com');
 
         // Sigue sin sesión (401 y el refresh tampoco renueva): nada cambia en pantalla.
+        // Se cuentan los refresh (y no se mira solo la ÚLTIMA llamada): tras la comprobación, la caché se vacía
+        // y la pantalla vuelve a pedir la configuración del CAPTCHA (`GET /api/auth/captcha`), que puede ir detrás.
+        const refreshes = () => fetchMock.mock.calls.filter(([url]) => String(url) === '/api/auth/refresh').length;
+        const refreshesBefore = refreshes();
         await act(async () => {
           answerMe(errorResponse(401, 'UNAUTHORIZED', 'No autenticado.'));
         });
-        await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith('/api/auth/refresh', expect.anything()));
+        await waitFor(() => expect(refreshes()).toBe(refreshesBefore + 1));
         await act(async () => {
           await new Promise((resolve) => setTimeout(resolve, 0));
         });

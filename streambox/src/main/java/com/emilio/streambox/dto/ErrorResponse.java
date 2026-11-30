@@ -75,6 +75,11 @@ public class ErrorResponse {
                     + "existe, ha caducado, ya se usó (o se invalidó al pedir otro enlace) o no tiene el formato "
                     + "de un token; mismo mensaje en todos los casos: hay que pedir otro enlace. La contraseña no "
                     + "ha cambiado.\n"
+                    + "- CAPTCHA_REQUIRED (400): el registro (con el CAPTCHA activado) o el login (tras "
+                    + "varios fallos) necesitan captchaToken y no lo traen; hay que resolver el reto de "
+                    + "Cloudflare Turnstile y reenviar. No gasta intentos de login.\n"
+                    + "- CAPTCHA_INVALID (400): el captchaToken no vale (falso, caducado, ya usado o de otro "
+                    + "dominio o formulario); hay que pedir uno nuevo. No gasta intentos de login.\n"
                     + "- MALFORMED_REQUEST (400 y otros 4xx genéricos): la petición no se puede interpretar "
                     + "(JSON mal formado, tipos incorrectos).\n"
                     + "- PAYLOAD_TOO_LARGE (413): el cuerpo de la petición supera el tamaño máximo (64 KB por "
@@ -97,7 +102,10 @@ public class ErrorResponse {
                     + "- ACCOUNT_LOCKED (429): la cuenta está bloqueada temporalmente por logins fallidos; "
                     + "ver la cabecera Retry-After.\n"
                     + "- INTERNAL_ERROR (500 u otro 5xx): error no controlado en el servidor (también una "
-                    + "violación de integridad de la base de datos que la API no esperaba).";
+                    + "violación de integridad de la base de datos que la API no esperaba).\n"
+                    + "- CAPTCHA_UNAVAILABLE (503): no se ha podido comprobar el CAPTCHA con Cloudflare; no "
+                    + "se ha creado la cuenta ni comprobado la contraseña. Reintentar más tarde con un token "
+                    + "nuevo.";
 
     @Schema(description = "Fecha y hora del error, en UTC y formato ISO-8601.",
             example = "2026-10-04T11:15:30.123Z", requiredMode = Schema.RequiredMode.REQUIRED)

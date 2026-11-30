@@ -168,6 +168,16 @@ export const queryKeys = {
    * no repite la petición) y nunca se mezclan sus resultados.
    */
   paged: (path: CatalogPath, params: PagedCatalogParams) => [catalogRoot(path), 'paged', path, params] as const,
+  /**
+   * Configuración pública del CAPTCHA (`GET /api/auth/captcha`), que piden el
+   * login y el registro. Raíz propia: no depende del catálogo ni de la sesión,
+   * así que ninguna escritura la invalida (solo cambia al reiniciar el servidor).
+   * El `queryClient.clear()` de cada cambio de sesión sí la borra; volver a
+   * pedirla es barato.
+   */
+  captcha: {
+    config: ['captcha', 'config'] as const,
+  },
 } as const;
 
 /**

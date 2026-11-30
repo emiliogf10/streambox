@@ -1,5 +1,6 @@
 package com.emilio.streambox.dto;
 
+import com.emilio.streambox.security.captcha.TurnstileCaptchaVerifier;
 import com.emilio.streambox.security.password.NewPasswordRequest;
 import com.emilio.streambox.security.password.PasswordPolicy;
 import com.emilio.streambox.security.password.ValidPassword;
@@ -112,4 +113,19 @@ public class CreateUserRequest implements NewPasswordRequest {
     @Size(min = PasswordPolicy.MIN_LENGTH, max = PasswordPolicy.MAX_LENGTH,
             message = PasswordPolicy.LENGTH_MESSAGE)
     private String password;
+
+    /**
+     * Token de Cloudflare Turnstile.
+     *
+     * <p>Con el CAPTCHA activado es obligatorio: sin él, 400
+     * {@code CAPTCHA_REQUIRED}; si no vale, 400 {@code CAPTCHA_INVALID}. Se
+     * comprueba antes de cualquier consulta (ver {@code UserController}). Con el
+     * CAPTCHA desactivado se ignora. Sin anotaciones de validación, por lo
+     * mismo que en {@link LoginRequest}.</p>
+     */
+    @Schema(description = "Token del widget de Cloudflare Turnstile (action=\"register\"). Obligatorio si "
+            + "GET /api/auth/captcha dice enabled=true (si no, se ignora). Es de un solo uso: tras cada "
+            + "envío hay que pedir otro al widget.",
+            maxLength = TurnstileCaptchaVerifier.MAX_TOKEN_LENGTH)
+    private String captchaToken;
 }

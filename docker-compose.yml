@@ -7,6 +7,8 @@
 # Ver el estado:   docker compose ps          (los cuatro deben salir "healthy")
 # Ver los correos: http://localhost:8025      (Mailpit: bandeja de pruebas)
 # Ver los logs:    docker compose logs -f backend
+# Con CAPTCHA:     docker compose -f docker-compose.yml -f docker-compose.captcha.yml up -d --build
+#                  (Cloudflare Turnstile; ver ese archivo y .env.example)
 # Parar:           docker compose down        (los datos se conservan)
 # Borrar datos:    docker compose down -v     (⚠ borra el volumen de la base)
 #
@@ -237,6 +239,15 @@ services:
       STREAMBOX_PUBLIC_URL: ${STREAMBOX_PUBLIC_URL:-http://localhost:${STREAMBOX_PORT:-8088}}
       # Remitente de los correos.
       STREAMBOX_EMAIL_FROM: ${STREAMBOX_EMAIL_FROM:-StreamBox <no-reply@streambox.local>}
+      # CAPTCHA (Cloudflare Turnstile) DESACTIVADO aquí, a propósito y con un
+      # valor fijo (no del .env). El perfil prod lo activa por defecto y no
+      # arranca sin sus claves; pero con estas redes el backend no tiene
+      # salida a Internet y no podría preguntar a Cloudflare: con el CAPTCHA
+      # activado, cada registro y cada login con reto fallarían con 503
+      # CAPTCHA_UNAVAILABLE (falla cerrado). Para activarlo hay que darle al
+      # backend esa salida, y eso lo hace solo docker-compose.captcha.yml,
+      # que también pone este valor a true y exige las claves.
+      STREAMBOX_CAPTCHA_ENABLED: "false"
     # Límite de memoria del contenedor. La JVM ajusta su heap a él
     # (-XX:MaxRAMPercentage=75 en el Dockerfile → ~768 MB de heap); sin
     # límite, lo calcularía sobre toda la memoria de la máquina.
@@ -318,7 +329,10 @@ networks:
   # Red entre backend y frontend (nginx). También "internal": el backend
   # no llama a ningún servicio externo, así que se le quita la salida a
   # Internet. Si alguien lograra ejecutar código en él, no podría
-  # descargar herramientas ni enviar datos a un servidor suyo.
+  # descargar herramientas ni enviar datos a un servidor suyo. La única
+  # excepción es el CAPTCHA, que necesita hablar con Cloudflare: no se
+  # quita "internal" de aquí, sino que docker-compose.captcha.yml añade
+  # una red de salida propia, solo para el backend y solo si se pide.
   app-network:
     internal: true
   # Red de entrada, solo para nginx. Docker solo publica puertos en redes

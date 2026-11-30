@@ -58,6 +58,13 @@ public class SecurityConfig {
         public static final String PASSWORD_PATH = "/api/users/me/password";
 
         /**
+         * Configuración pública del CAPTCHA ({@code GET}/{@code HEAD}, en
+         * {@code CaptchaController}): pública, porque la necesitan las
+         * pantallas de login y registro, donde aún no hay sesión.
+         */
+        public static final String CAPTCHA_CONFIG_PATH = "/api/auth/captcha";
+
+        /**
          * Crea el componente encargado de cifrar y verificar contraseñas
          * mediante el algoritmo BCrypt.
          *
@@ -342,6 +349,19 @@ public class SecurityConfig {
                                                 // podria borrar las cookies de la victima.
                                                 .requestMatchers(HttpMethod.POST,
                                                                 JwtAuthenticationFilter.LOGOUT_PATH)
+                                                .permitAll()
+
+                                                // Configuracion publica del CAPTCHA (si esta activado y
+                                                // la clave de sitio, que es publica; nunca la secreta):
+                                                // la piden el login y el registro, sin sesion. Solo
+                                                // lectura (GET y HEAD, que Spring MVC atiende con el
+                                                // @GetMapping): cualquier otro metodo cae en
+                                                // anyRequest() y pide token. Se declara ANTES de que
+                                                // exista el endpoint para que nunca nazca abierto ni
+                                                // cerrado por accidente.
+                                                .requestMatchers(HttpMethod.GET, CAPTCHA_CONFIG_PATH)
+                                                .permitAll()
+                                                .requestMatchers(HttpMethod.HEAD, CAPTCHA_CONFIG_PATH)
                                                 .permitAll()
 
                                                 // Confirmar el correo y pedir otro enlace: publicos

@@ -363,6 +363,34 @@ jobs:
           } > "$env_file"
           echo "STREAMBOX_ENV_FILE=$env_file" >> "$GITHUB_ENV"
 
+      # El CAPTCHA (Cloudflare Turnstile) no se activa en esta prueba: el
+      # backend de docker-compose.yml no tiene salida a Internet y lo deja
+      # desactivado con un valor fijo. Aquí solo se comprueba que eso sigue
+      # así y que el archivo extra que lo activa (docker-compose.captcha.yml)
+      # es válido: con las claves de PRUEBA públicas de Cloudflare (no son
+      # secretos) lo activa y añade al backend su red de salida, y sin ellas
+      # compose se niega a arrancar. "config" no arranca nada.
+      - name: Comprobar la configuración del CAPTCHA en compose
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          base="$(docker compose --env-file "$STREAMBOX_ENV_FILE" config)"
+          echo "$base" | grep -q 'STREAMBOX_CAPTCHA_ENABLED: "false"' \
+            || fail "docker-compose.yml debe dejar el CAPTCHA desactivado (su backend no tiene salida a Internet)"
+          if echo "$base" | grep -q 'captcha-egress'; then
+            fail "docker-compose.yml no debe dar al backend la red de salida del CAPTCHA"
+          fi
+          overlay="$(STREAMBOX_CAPTCHA_SITE_KEY=1x00000000000000000000AA \
+            STREAMBOX_CAPTCHA_SECRET_KEY=1x0000000000000000000000000000000AA \
+            docker compose --env-file "$STREAMBOX_ENV_FILE" -f docker-compose.yml -f docker-compose.captcha.yml config)"
+          echo "$overlay" | grep -q 'STREAMBOX_CAPTCHA_ENABLED: "true"' \
+            || fail "docker-compose.captcha.yml no activa el CAPTCHA"
+          echo "$overlay" | grep -q 'captcha-egress' \
+            || fail "docker-compose.captcha.yml no añade la red de salida del backend"
+          if docker compose --env-file "$STREAMBOX_ENV_FILE" -f docker-compose.yml -f docker-compose.captcha.yml \
+            config > /dev/null 2>&1; then
+            fail "docker-compose.captcha.yml debería negarse a arrancar sin las claves de Turnstile"
+          fi
+
       # --no-build: usa las imágenes de los pasos anteriores.
       # --wait: no termina hasta que los cuatro contenedores están "healthy"
       # (healthchecks de compose y de las imágenes); si alguno no llega a
@@ -379,8 +407,13 @@ jobs:
       # Mailpit):
       #   1. "/" sirve la SPA (200) con la cabecera Content-Security-Policy,
       #      cuyo frame-src solo admite el reproductor de tráileres
-      #      (https://www.youtube-nocookie.com) y cuyo media-src admite los
-      #      vídeos https del reproductor integrado.
+      #      (https://www.youtube-nocookie.com) y el reto del CAPTCHA
+      #      (https://challenges.cloudflare.com), cuyo script-src solo añade a
+      #      'self' el de Turnstile y cuyo media-src admite los vídeos https del
+      #      reproductor integrado. El stack de esta prueba no activa el
+      #      CAPTCHA (docker-compose.yml lo deja en false: su backend no tiene
+      #      salida a Internet), así que los pasos 3, 5 y 6 inician sesión y
+      #      se registran sin captchaToken.
       #   2. "/api/movies" sin token: 401 con el error en JSON (el proxy
       #      llega al backend y la seguridad funciona).
       #   3. Login del administrador: responde 204 con las dos cookies de sesión
@@ -431,11 +464,15 @@ jobs:
           [ "$status" = "200" ] || fail "GET / devolvió $status (se esperaba 200)"
           csp="$(grep -i '^content-security-policy:' "$tmp/home.headers" | tr -d '\r' || true)"
           [ -n "$csp" ] || fail "GET / no lleva la cabecera Content-Security-Policy"
-          # El tráiler de YouTube necesita frame-src con ESE host y ninguno más
-          # (ni youtube.com ni comodines): el ";" o el fin de línea tras el
-          # host impide que pase una lista más larga.
-          echo "$csp" | grep -qE "; *frame-src https://www\.youtube-nocookie\.com *(;|$)" \
-            || fail "La CSP no permite solo https://www.youtube-nocookie.com en frame-src"
+          # El tráiler de YouTube y el reto de Turnstile necesitan frame-src con
+          # ESOS dos hosts y ninguno más (ni youtube.com ni comodines): el ";"
+          # o el fin de línea tras ellos impide que pase una lista más larga.
+          echo "$csp" | grep -qE "; *frame-src https://www\.youtube-nocookie\.com https://challenges\.cloudflare\.com *(;|$)" \
+            || fail "La CSP no permite solo YouTube (sin cookies) y Turnstile en frame-src"
+          # Scripts: los propios y el api.js de Turnstile, nada más (ni
+          # 'unsafe-inline' ni 'unsafe-eval' ni comodines).
+          echo "$csp" | grep -qE "; *script-src 'self' https://challenges\.cloudflare\.com *(;|$)" \
+            || fail "La CSP no limita script-src a 'self' y https://challenges.cloudflare.com"
           # El reproductor integrado carga vídeos https de servidores arbitrarios
           # (videoUrl validada con @HttpsUrl): sin media-src, la CSP caería en
           # default-src 'self' y el navegador bloquearía todos los vídeos.

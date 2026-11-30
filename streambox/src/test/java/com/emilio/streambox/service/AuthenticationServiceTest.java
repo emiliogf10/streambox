@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -23,6 +24,10 @@ import com.emilio.streambox.entity.User;
 import com.emilio.streambox.exception.InvalidCredentialsException;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
+import com.emilio.streambox.security.captcha.CaptchaGuard;
+import com.emilio.streambox.security.captcha.CaptchaProperties;
+import com.emilio.streambox.security.captcha.DisabledCaptchaVerifier;
+import com.emilio.streambox.security.captcha.LoginCaptchaPolicy;
 import com.emilio.streambox.security.device.DeviceCookieService;
 import com.emilio.streambox.security.device.IssuedDeviceToken;
 import com.emilio.streambox.security.ratelimit.LoginAttemptService;
@@ -71,8 +76,10 @@ class AuthenticationServiceTest {
         when(passwordEncoder.encode(any())).thenReturn("hash-falso");
         when(loginAttemptService.reserveAttempt(EMAIL, IP, null)).thenReturn(attempt);
         deviceCookieService = mock(DeviceCookieService.class);
+        // Constructor completo con el CAPTCHA desactivado (la política y el guardián reales, sin dobles):
+        // estos tests no tratan el CAPTCHA y siguen comprobando exactamente lo mismo que antes de él.
         service = new AuthenticationService(userRepository, passwordEncoder, loginAttemptService, jwtService,
-                refreshTokenService, deviceCookieService);
+                refreshTokenService, deviceCookieService, LoginCaptchaPolicy.disabled(), disabledCaptchaGuard());
     }
 
     /**
@@ -89,7 +96,7 @@ class AuthenticationServiceTest {
         when(loginAttemptService.recordFailure(attempt)).thenReturn(3);
 
         InvalidCredentialsException exception = assertThrows(InvalidCredentialsException.class,
-                () -> service.login(EMAIL, PASSWORD, IP, null));
+                () -> service.login(EMAIL, PASSWORD, IP, null, null));
 
         assertEquals(AuthenticationService.INVALID_CREDENTIALS_MESSAGE, exception.getMessage());
         assertEquals(3, exception.getRemainingAttempts());
@@ -111,7 +118,7 @@ class AuthenticationServiceTest {
         when(loginAttemptService.recordFailure(attempt)).thenReturn(3);
 
         InvalidCredentialsException exception = assertThrows(InvalidCredentialsException.class,
-                () -> service.login(EMAIL, "mal", IP, null));
+                () -> service.login(EMAIL, "mal", IP, null, null));
 
         assertEquals(AuthenticationService.INVALID_CREDENTIALS_MESSAGE, exception.getMessage());
         assertEquals(3, exception.getRemainingAttempts());
@@ -128,7 +135,7 @@ class AuthenticationServiceTest {
         when(passwordEncoder.matches(PASSWORD, verified.getPassword())).thenReturn(true);
         when(jwtService.generateToken(verified, 0)).thenReturn("jwt");
 
-        assertEquals("jwt", service.login(EMAIL, PASSWORD, IP, null).accessToken());
+        assertEquals("jwt", service.login(EMAIL, PASSWORD, IP, null, null).accessToken());
 
         // La versión va explícita (INFO 7): la de la entidad recién leída.
         verify(jwtService).generateToken(verified, 0);
@@ -148,14 +155,14 @@ class AuthenticationServiceTest {
     void conCookieValidaReservaEnElDispositivoYLaRenuevaConElMismoId() {
         User verified = user(Instant.parse("2026-10-01T10:00:00Z"));
         LoginAttempt deviceAttempt = new LoginAttempt(EMAIL, IP, false, new Reservation(2, 1), "dispositivo");
-        IssuedDeviceToken renewed = new IssuedDeviceToken("v1.nueva.firma", java.time.Duration.ofDays(30));
+        IssuedDeviceToken renewed = new IssuedDeviceToken("v1.nueva.firma", Duration.ofDays(30));
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(verified));
         when(deviceCookieService.deviceIdForAny(List.of("cookie"), verified)).thenReturn(Optional.of("dispositivo"));
         when(loginAttemptService.reserveAttempt(EMAIL, IP, "dispositivo")).thenReturn(deviceAttempt);
         when(passwordEncoder.matches(PASSWORD, verified.getPassword())).thenReturn(true);
         when(deviceCookieService.issue(42L, 0, "dispositivo")).thenReturn(renewed);
 
-        assertEquals(renewed, service.login(EMAIL, PASSWORD, IP, List.of("cookie")).deviceToken());
+        assertEquals(renewed, service.login(EMAIL, PASSWORD, IP, List.of("cookie"), null).deviceToken());
 
         verify(loginAttemptService).recordSuccess(deviceAttempt);
         verify(loginAttemptService, never()).reserveAttempt(EMAIL, IP, null);
@@ -171,11 +178,18 @@ class AuthenticationServiceTest {
         when(passwordEncoder.matches(PASSWORD, "hash-falso")).thenReturn(false);
         when(loginAttemptService.recordFailure(attempt)).thenReturn(4);
 
-        assertThrows(InvalidCredentialsException.class, () -> service.login(EMAIL, PASSWORD, IP, List.of("cookie")));
+        assertThrows(InvalidCredentialsException.class, () -> service.login(EMAIL, PASSWORD, IP, List.of("cookie"), null));
 
         verify(deviceCookieService).deviceIdForAny(List.of("cookie"), null);
         verify(loginAttemptService).reserveAttempt(EMAIL, IP, null);
         verify(deviceCookieService, never()).issue(any(), anyInt(), any());
+    }
+
+    /** {@link CaptchaGuard} real con el CAPTCHA desactivado: nunca pide token ni llama a nadie. */
+    private static CaptchaGuard disabledCaptchaGuard() {
+        CaptchaProperties disabled = new CaptchaProperties(false, null, null, null, Duration.ofSeconds(3),
+                Duration.ofSeconds(5), null, null);
+        return new CaptchaGuard(disabled, new DisabledCaptchaVerifier());
     }
 
     private static User user(Instant emailVerifiedAt) {

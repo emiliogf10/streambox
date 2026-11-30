@@ -18,6 +18,7 @@ import com.emilio.streambox.dto.CurrentUserResponse;
 import com.emilio.streambox.dto.UpdateProfileRequest;
 import com.emilio.streambox.dto.UserResponse;
 import com.emilio.streambox.security.AuthenticatedUser;
+import com.emilio.streambox.security.captcha.CaptchaGuard;
 import com.emilio.streambox.service.RegistrationService;
 import com.emilio.streambox.service.UserService;
 
@@ -25,6 +26,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 /**
@@ -43,6 +45,7 @@ public class UserController {
 
     private final UserService userService;
     private final RegistrationService registrationService;
+    private final CaptchaGuard captchaGuard;
 
     /**
      * Crea el controlador de usuarios.
@@ -50,9 +53,11 @@ public class UserController {
      * @param userService         servicio con la lógica de las cuentas
      * @param registrationService registro de cuentas nuevas
      */
-    public UserController(UserService userService, RegistrationService registrationService) {
+    public UserController(UserService userService, RegistrationService registrationService,
+            CaptchaGuard captchaGuard) {
         this.userService = userService;
         this.registrationService = registrationService;
+        this.captchaGuard = captchaGuard;
     }
 
     /**
@@ -187,7 +192,11 @@ public class UserController {
                     + "Si incumple varias reglas solo se informa de una, por este orden: longitud, bytes, "
                     + "común, datos personales. El email admite como máximo 100 caracteres (también una "
                     + "vez pasado a minúsculas). Un campo con un valor de otro tipo (p. ej. la contraseña "
-                    + "como número) no se convierte: 400 MALFORMED_REQUEST"),
+                    + "como número) no se convierte: 400 MALFORMED_REQUEST. Con el CAPTCHA activado "
+                    + "(GET /api/auth/captcha): CAPTCHA_REQUIRED si falta captchaToken y CAPTCHA_INVALID si "
+                    + "no vale (falso, caducado, ya usado, de otro dominio o de otro formulario); se "
+                    + "comprueba antes de mirar si el correo o el nombre existen, así que no revelan nada, y "
+                    + "no se crea nada ni se envía ningún correo"),
             @ApiResponse(responseCode = "409", description = "El nombre de usuario ya está en uso (código "
                     + "USER_ALREADY_EXISTS). Depende solo del nombre, nunca del correo: también lo conserva "
                     + "durante 24 horas desde su alta una cuenta pendiente creada por el registro (aunque "
@@ -195,10 +204,21 @@ public class UserController {
                     + "nombre cuyo correo ya tenía cuenta (los dos duran lo mismo para que el 409 no revele si "
                     + "el correo estaba registrado). El correo nunca da 409"),
             @ApiResponse(responseCode = "429", description = "Demasiados registros desde esta IP; "
-                    + "ver cabecera Retry-After")
+                    + "ver cabecera Retry-After"),
+            @ApiResponse(responseCode = "503", description = "Código CAPTCHA_UNAVAILABLE: con el CAPTCHA "
+                    + "activado, no se ha podido comprobar con Cloudflare (no responde o devuelve un error). "
+                    + "No se crea nada; reintentar más tarde con un token nuevo")
     })
-    public AcceptedResponse createUser(@Valid @RequestBody CreateUserRequest request) {
+    public AcceptedResponse createUser(@Valid @RequestBody CreateUserRequest request,
+            HttpServletRequest httpRequest) {
 
+        // El CAPTCHA va aquí, antes del servicio, y no dentro de él: así se
+        // comprueba antes de cualquier consulta (nada de lo que responde puede
+        // depender de si el correo o el nombre existen) y fuera de la
+        // transacción del registro (la llamada a Cloudflare puede tardar unos
+        // segundos y no debe retener una conexión de la base de datos).
+        // getRemoteAddr() y no X-Forwarded-For, como el resto de límites.
+        captchaGuard.verifyRegistration(request.getCaptchaToken(), httpRequest.getRemoteAddr());
         return registrationService.register(request);
     }
 }

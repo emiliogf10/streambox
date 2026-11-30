@@ -42,6 +42,8 @@ const ENTRIES: Record<string, QueryKey> = {
   seguirViendo: queryKeys.progress.continueWatching(10),
   historial: queryKeys.progress.history(12),
   cifrasVisto: queryKeys.progress.stats,
+  // Ningún cambio del catálogo la invalida (solo cambia al reiniciar el servidor): no sale en ninguna lista.
+  configCaptcha: queryKeys.captcha.config,
 };
 
 /** Nombres de las entradas que quedan invalidadas tras `change`. */

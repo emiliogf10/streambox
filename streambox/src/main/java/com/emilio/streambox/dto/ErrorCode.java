@@ -209,5 +209,40 @@ public enum ErrorCode {
      * aplicación ni guardar por dónde va el usuario (409). Si el título no
      * existe, el código es {@link #RESOURCE_NOT_FOUND}.
      */
-    NO_VIDEO_AVAILABLE
+    NO_VIDEO_AVAILABLE,
+
+    /**
+     * {@code POST /api/users} (registro, con el CAPTCHA activado) o
+     * {@code POST /api/auth/login} (cuando hay señales de ataque; ver
+     * {@code LoginCaptchaPolicy}) sin {@code captchaToken}: 400. El frontend
+     * debe pintar el widget de Turnstile y reenviar el formulario con el token.
+     *
+     * <p>
+     * Es un 400 y no un 401 ni un 403 a propósito: no faltan credenciales (un
+     * 401 en el login significa «email o contraseña incorrectos», con
+     * {@code remainingAttempts}, y en otras rutas dispara la renovación de la
+     * sesión) ni permisos (403 es «sin permisos» o {@code CSRF_REJECTED}); falta
+     * un dato del formulario, que se corrige reenviándolo. Tampoco es un 428
+     * (pensado para peticiones condicionales con {@code If-Match}). No gasta
+     * ningún intento de login.
+     * </p>
+     */
+    CAPTCHA_REQUIRED,
+
+    /**
+     * El {@code captchaToken} enviado no vale (400): falso, caducado (300 s),
+     * ya usado (es de un solo uso), demasiado largo, o resuelto en otro dominio
+     * o en otro formulario. Mismo mensaje en todos los casos. El frontend debe
+     * reiniciar el widget ({@code turnstile.reset}) y pedir un token nuevo. No
+     * gasta ningún intento de login.
+     */
+    CAPTCHA_INVALID,
+
+    /**
+     * No se ha podido comprobar el CAPTCHA con Cloudflare (503): no responde a
+     * tiempo, devuelve un error o el servidor tiene mal la clave secreta. Se
+     * falla cerrado: ni se crea la cuenta ni se comprueba la contraseña. El
+     * usuario debe reintentar más tarde (con un token nuevo).
+     */
+    CAPTCHA_UNAVAILABLE
 }

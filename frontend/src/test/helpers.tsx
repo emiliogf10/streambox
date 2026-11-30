@@ -50,6 +50,16 @@ export function makeUser(overrides: Partial<User> = {}): User {
 /** Clave de {@link routeFetch} de la petición que `AuthProvider` lanza siempre que hay sesión. */
 export const CURRENT_USER = 'GET /api/users/me';
 
+/**
+ * Clave de {@link routeFetch} de la configuración del CAPTCHA, que piden el login
+ * y el registro al montarse. Por defecto, desactivado ({@link CAPTCHA_DISABLED}):
+ * la pantalla queda como sin CAPTCHA. Los tests del CAPTCHA la sobrescriben.
+ */
+export const CAPTCHA_CONFIG = 'GET /api/auth/captcha';
+
+/** Respuesta de `GET /api/auth/captcha` con el CAPTCHA desactivado (la de los entornos sin claves). */
+export const CAPTCHA_DISABLED = { enabled: false, siteKey: null } as const;
+
 /** Clave de {@link routeFetch} de la lista de series favoritas, que `FavoritesProvider` pide siempre al montarse. */
 export const FAVORITE_SERIES = 'GET /api/users/me/favorites/series';
 
@@ -365,6 +375,7 @@ export function routeFetch(fetchMock: Mock<typeof fetch>, routes: Record<string,
     [WATCH_HISTORY]: () => jsonResponse([]),
     [WATCH_STATS]: () => jsonResponse(makeWatchStats()),
     [REFRESH_SESSION]: sessionExpiredResponse,
+    [CAPTCHA_CONFIG]: () => jsonResponse(CAPTCHA_DISABLED),
     ...routes,
   };
   fetchMock.mockImplementation(async (input, init = {}) => {
@@ -375,14 +386,18 @@ export function routeFetch(fetchMock: Mock<typeof fetch>, routes: Record<string,
   });
 }
 
+/** Peticiones que se hacen solas al montar la pantalla y que {@link apiCalls} no cuenta. */
+const MOUNT_REQUESTS = new Set(['/api/users/me', '/api/auth/refresh', '/api/auth/captcha']);
+
 /**
  * Llamadas hechas al `fetch` simulado SIN contar el chequeo de sesión
  * (`GET /api/users/me`, y el `POST /api/auth/refresh` que lo sigue cuando da 401)
- * que `AuthProvider` hace siempre al montarse. Sirve para afirmar «este formulario
- * no ha llamado al servidor» sin que el arranque cuente.
+ * que `AuthProvider` hace siempre al montarse, ni la configuración del CAPTCHA
+ * (`GET /api/auth/captcha`) que piden el login y el registro al abrirse. Sirve
+ * para afirmar «este formulario no ha llamado al servidor» sin que el arranque cuente.
  */
 export function apiCalls(fetchMock: Mock<typeof fetch>): Parameters<typeof fetch>[] {
-  return fetchMock.mock.calls.filter(([url]) => String(url) !== '/api/users/me' && String(url) !== '/api/auth/refresh');
+  return fetchMock.mock.calls.filter(([url]) => !MOUNT_REQUESTS.has(String(url)));
 }
 
 /** Opciones de {@link renderWithProviders}. */

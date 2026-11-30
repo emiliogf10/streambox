@@ -1109,7 +1109,9 @@ paths:
             y no contener el nombre de usuario ni la parte local del email. Si incumple varias reglas solo se informa de una,
             por este orden: longitud, bytes, común, datos personales. El email admite como máximo 100 caracteres (también
             una vez pasado a minúsculas). Un campo con un valor de otro tipo (p. ej. la contraseña como número) no se convierte:
-            400 MALFORMED_REQUEST'
+            400 MALFORMED_REQUEST. Con el CAPTCHA activado (GET /api/auth/captcha): CAPTCHA_REQUIRED si falta captchaToken
+            y CAPTCHA_INVALID si no vale (falso, caducado, ya usado, de otro dominio o de otro formulario); se comprueba antes
+            de mirar si el correo o el nombre existen, así que no revelan nada, y no se crea nada ni se envía ningún correo'
           content:
             application/json:
               schema:
@@ -1133,6 +1135,13 @@ paths:
                 type: integer
                 format: int32
                 minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'Código CAPTCHA_UNAVAILABLE: con el CAPTCHA activado, no se ha podido comprobar con Cloudflare (no
+            responde o devuelve un error). No se crea nada; reintentar más tarde con un token nuevo'
           content:
             application/json:
               schema:
@@ -2073,7 +2082,13 @@ paths:
           description: 'Los datos proporcionados no son válidos (VALIDATION_ERROR: email vacío, con formato incorrecto o de
             más de 100 caracteres, contraseña vacía o de más de 1024 caracteres; MALFORMED_REQUEST: un campo que no es texto,
             p. ej. la contraseña como número). No gasta intento de la cuenta. En el login no se aplica la política de longitud
-            del registro: las cuentas antiguas siguen pudiendo entrar'
+            del registro: las cuentas antiguas siguen pudiendo entrar. Con el CAPTCHA activado (GET /api/auth/captcha): CAPTCHA_REQUIRED
+            si este intento necesita captchaToken y no lo trae (por defecto, desde 3 fallos en el contador de la cuenta, de
+            10 logins fallidos desde esta IP o de 100 en toda la aplicación en 15 minutos; solo un navegador con una cookie
+            streambox_device válida queda libre de las dos últimas y lo ve únicamente por los fallos de su propio contador),
+            y CAPTCHA_INVALID si el token no vale (falso, caducado,
+            ya usado, de otro dominio o de otro formulario). Ninguno de los dos gasta intento ni comprueba la contraseña,
+            y son iguales exista o no el email. Si no hace falta, captchaToken se ignora'
           content:
             application/json:
               schema:
@@ -2105,6 +2120,14 @@ paths:
                 type: integer
                 format: int32
                 minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'Código CAPTCHA_UNAVAILABLE: el intento necesitaba CAPTCHA y no se ha podido comprobar con Cloudflare
+            (no responde o devuelve un error). No se ha comprobado la contraseña ni se ha gastado intento; reintentar más
+            tarde con un token nuevo'
           content:
             application/json:
               schema:
@@ -2980,6 +3003,23 @@ paths:
       security:
       - cookieAuth: []
       - bearerAuth: []
+  /api/auth/captcha:
+    get:
+      tags:
+      - captcha-controller
+      summary: Configuración del CAPTCHA
+      description: 'Dice al frontend si el registro y el login usan Cloudflare Turnstile y con qué clave de sitio (pública)
+        se pinta el widget. Público, sin sesión. Nunca incluye la clave secreta. Con enabled=true: el registro (POST /api/users)
+        exige captchaToken siempre (widget con action="register") y el login (POST /api/auth/login) solo cuando responde 400
+        CAPTCHA_REQUIRED (widget con action="login"). Los tokens son de un solo uso: tras cada envío hay que pedir otro.'
+      operationId: getCaptchaConfig
+      responses:
+        '200':
+          description: Configuración del CAPTCHA
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CaptchaConfigResponse'
   /api/admin/series:
     get:
       tags:
@@ -3718,6 +3758,11 @@ components:
           example: un paseo por el retiro en otoño
           maxLength: 64
           minLength: 12
+        captchaToken:
+          type: string
+          description: 'Token del widget de Cloudflare Turnstile (action="register"). Obligatorio si GET /api/auth/captcha
+            dice enabled=true (si no, se ignora). Es de un solo uso: tras cada envío hay que pedir otro al widget.'
+          maxLength: 2048
       required:
       - email
       - password
@@ -3776,6 +3821,12 @@ components:
           type: string
           maxLength: 1024
           minLength: 0
+        captchaToken:
+          type: string
+          description: 'Token del widget de Cloudflare Turnstile (action="login"). Opcional: solo hace falta cuando el login
+            responde 400 CAPTCHA_REQUIRED (tras varios fallos de la cuenta, de esta IP o de toda la aplicación); si no hace
+            falta, se ignora. Es de un solo uso: tras cada envío hay que pedir otro al widget.'
+          maxLength: 2048
       required:
       - email
       - password
@@ -4266,6 +4317,20 @@ components:
             incluidos los listados sin búsqueda y las búsquedas sin resultados.'
       required:
       - approximate
+    CaptchaConfigResponse:
+      type: object
+      description: Configuración pública del CAPTCHA (Cloudflare Turnstile). Nunca incluye la clave secreta.
+      properties:
+        enabled:
+          type: boolean
+          description: Si el registro (siempre) y el login (cuando responde CAPTCHA_REQUIRED) piden captchaToken.
+          example: true
+        siteKey:
+          type: string
+          description: Clave de sitio (pública) para pintar el widget de Turnstile; null si enabled es false.
+          example: 1x00000000000000000000AA
+      required:
+      - enabled
     AdminGenreResponse:
       type: object
       properties:
@@ -4345,6 +4410,12 @@ components:
             se usó (o se invalidó al pedir otro enlace) o no tiene el formato de un token; mismo mensaje en todos los casos:
             hay que pedir otro enlace. La contraseña no ha cambiado.
 
+            - CAPTCHA_REQUIRED (400): el registro (con el CAPTCHA activado) o el login (tras varios fallos) necesitan captchaToken
+            y no lo traen; hay que resolver el reto de Cloudflare Turnstile y reenviar. No gasta intentos de login.
+
+            - CAPTCHA_INVALID (400): el captchaToken no vale (falso, caducado, ya usado o de otro dominio o formulario); hay
+            que pedir uno nuevo. No gasta intentos de login.
+
             - MALFORMED_REQUEST (400 y otros 4xx genéricos): la petición no se puede interpretar (JSON mal formado, tipos
             incorrectos).
 
@@ -4373,7 +4444,10 @@ components:
             - ACCOUNT_LOCKED (429): la cuenta está bloqueada temporalmente por logins fallidos; ver la cabecera Retry-After.
 
             - INTERNAL_ERROR (500 u otro 5xx): error no controlado en el servidor (también una violación de integridad de
-            la base de datos que la API no esperaba).'
+            la base de datos que la API no esperaba).
+
+            - CAPTCHA_UNAVAILABLE (503): no se ha podido comprobar el CAPTCHA con Cloudflare; no se ha creado la cuenta ni
+            comprobado la contraseña. Reintentar más tarde con un token nuevo.'
           enum:
           - RESOURCE_NOT_FOUND
           - USER_ALREADY_EXISTS
@@ -4402,6 +4476,9 @@ components:
           - INVALID_RESET_TOKEN
           - PAYLOAD_TOO_LARGE
           - NO_VIDEO_AVAILABLE
+          - CAPTCHA_REQUIRED
+          - CAPTCHA_INVALID
+          - CAPTCHA_UNAVAILABLE
           example: RESOURCE_NOT_FOUND
         message:
           type: string

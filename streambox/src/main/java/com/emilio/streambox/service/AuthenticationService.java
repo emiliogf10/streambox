@@ -10,6 +10,9 @@ import com.emilio.streambox.exception.AccountLockedException;
 import com.emilio.streambox.exception.InvalidCredentialsException;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
+import com.emilio.streambox.security.captcha.CaptchaAction;
+import com.emilio.streambox.security.captcha.CaptchaGuard;
+import com.emilio.streambox.security.captcha.LoginCaptchaPolicy;
 import com.emilio.streambox.security.device.DeviceCookieService;
 import com.emilio.streambox.security.device.IssuedDeviceToken;
 import com.emilio.streambox.security.refresh.IssuedRefreshToken;
@@ -48,6 +51,12 @@ public class AuthenticationService {
 
     private final DeviceCookieService deviceCookieService;
 
+    /** Decide si este intento de login necesita CAPTCHA (ver {@link LoginCaptchaPolicy}). */
+    private final LoginCaptchaPolicy loginCaptchaPolicy;
+
+    /** Comprueba el token del CAPTCHA cuando hace falta. */
+    private final CaptchaGuard captchaGuard;
+
     /**
      * Hash válido que se comprueba cuando el email no existe, para que el
      * tiempo de respuesta no delate si la cuenta está registrada.
@@ -67,6 +76,8 @@ public class AuthenticationService {
      * @param refreshTokenService servicio que abre la familia de refresh
      *                            tokens de la sesión
      * @param deviceCookieService valida y emite la cookie de dispositivo
+     * @param loginCaptchaPolicy  decide cuándo el login exige CAPTCHA
+     * @param captchaGuard        comprueba el token del CAPTCHA
      */
     public AuthenticationService(
             UserRepository userRepository,
@@ -74,7 +85,9 @@ public class AuthenticationService {
             LoginAttemptService loginAttemptService,
             JwtService jwtService,
             RefreshTokenService refreshTokenService,
-            DeviceCookieService deviceCookieService) {
+            DeviceCookieService deviceCookieService,
+            LoginCaptchaPolicy loginCaptchaPolicy,
+            CaptchaGuard captchaGuard) {
 
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
@@ -82,6 +95,8 @@ public class AuthenticationService {
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
         this.deviceCookieService = deviceCookieService;
+        this.loginCaptchaPolicy = loginCaptchaPolicy;
+        this.captchaGuard = captchaGuard;
         this.dummyPasswordHash = passwordEncoder.encode("contraseña-que-nadie-usa");
     }
 
@@ -143,16 +158,31 @@ public class AuthenticationService {
      * pendiente de confirmar, que no llegan hasta aquí.
      * </p>
      *
-     * @param email    correo electrónico del usuario
-     * @param password contraseña en texto plano
-     * @param clientIp dirección remota del cliente ({@code request.getRemoteAddr()},
-     *                 nunca {@code X-Forwarded-For} a mano): decide si el
-     *                 bloqueo de la cuenta le aplica como IP conocida o
-     *                 desconocida (ver {@link LoginAttemptService})
+     * <p>
+     * <b>CAPTCHA.</b> Si {@link LoginCaptchaPolicy} decide que este intento lo
+     * necesita (señales de ataque: fallos de la cuenta, de la IP o de toda la
+     * aplicación; solo una cookie de dispositivo válida libra de las dos
+     * últimas, una IP conocida no), el token se comprueba con Cloudflare <b>antes</b> de
+     * reservar el intento y de comprobar la contraseña: sin token, con uno que
+     * no vale o si Cloudflare no responde, se rechaza sin mirar la contraseña y
+     * sin gastar intento (400 {@code CAPTCHA_REQUIRED}, 400
+     * {@code CAPTCHA_INVALID} o 503 {@code CAPTCHA_UNAVAILABLE}). Si no lo
+     * necesita, el token se ignora (no se llama a Cloudflare). La decisión no
+     * depende de que el email exista ni de que la cuenta esté confirmada (ver
+     * «Sin enumeración» en {@link LoginCaptchaPolicy}).
+     * </p>
+     *
+     * @param email         correo electrónico del usuario
+     * @param password      contraseña en texto plano
+     * @param clientIp      dirección remota del cliente ({@code request.getRemoteAddr()},
+     *                      nunca {@code X-Forwarded-For} a mano): decide si el
+     *                      bloqueo de la cuenta le aplica como IP conocida o
+     *                      desconocida (ver {@link LoginAttemptService})
      * @param deviceCookies valores de las cookies {@code streambox_device} tal
-     *                 como llegan (sin decodificar y en su orden), o
-     *                 {@code null}; si ninguna vale para la cuenta se trata
-     *                 como ausente
+     *                      como llegan (sin decodificar y en su orden), o
+     *                      {@code null}; si ninguna vale para la cuenta se trata
+     *                      como ausente
+     * @param captchaToken  {@code captchaToken} del cuerpo, o {@code null}
      * @return JWT de acceso, refresh token y cookie de dispositivo; el
      *         controlador los entrega en cookies HttpOnly, nunca en el cuerpo
      * @throws InvalidCredentialsException si el email no existe, la contraseña es
@@ -161,10 +191,14 @@ public class AuthenticationService {
      *         intentos que quedan antes del bloqueo
      * @throws AccountLockedException si la cuenta está bloqueada temporalmente
      *         por demasiados intentos fallidos, o si este fallo agota los intentos
+     * @throws com.emilio.streambox.exception.CaptchaRequiredException    si hace falta CAPTCHA y no viene
+     * @throws com.emilio.streambox.exception.CaptchaInvalidException     si el token no vale
+     * @throws com.emilio.streambox.exception.CaptchaUnavailableException si no se pudo comprobar
      */
-    public SessionTokens login(String email, String password, String clientIp, List<String> deviceCookies) {
+    public SessionTokens login(String email, String password, String clientIp, List<String> deviceCookies,
+            String captchaToken) {
 
-        Authenticated authenticated = authenticate(email, password, clientIp, deviceCookies);
+        Authenticated authenticated = authenticate(email, password, clientIp, deviceCookies, captchaToken);
         User user = authenticated.user();
         // Versión explícita (ver el Javadoc): la entidad se acaba de leer en
         // su propia transacción y no ha pasado por ningún incremento.
@@ -220,6 +254,7 @@ public class AuthenticationService {
      * @param password contraseña proporcionada durante el inicio de sesión
      * @param clientIp dirección remota del cliente
      * @param deviceCookies valores de las cookies de dispositivo, o {@code null}
+     * @param captchaToken token del CAPTCHA, o {@code null}
      * @return usuario autenticado correctamente y el id del dispositivo de su
      *         cookie, si alguna era válida
      * @throws InvalidCredentialsException si el correo electrónico no existe,
@@ -228,7 +263,8 @@ public class AuthenticationService {
      * @throws AccountLockedException si la cuenta está bloqueada o este fallo
      *                          agota los intentos
      */
-    private Authenticated authenticate(String email, String password, String clientIp, List<String> deviceCookies) {
+    private Authenticated authenticate(String email, String password, String clientIp, List<String> deviceCookies,
+            String captchaToken) {
 
         // El registro guarda el email normalizado (trim + minúsculas); el login
         // debe normalizarlo igual o el usuario no podría entrar escribiéndolo
@@ -244,6 +280,15 @@ public class AuthenticationService {
         // recién leído (id y token_version). La firma se verifica aunque el
         // usuario no exista, para que el trabajo no dependa de ello.
         String deviceId = deviceCookieService.deviceIdForAny(deviceCookies, user).orElse(null);
+
+        // CAPTCHA (si hay señales de ataque): antes de reservar el intento y de
+        // BCrypt, para que un token que falta o no vale no gaste intento ni
+        // llegue a comprobar la contraseña. Fuera de toda transacción (la de
+        // findByEmail ya terminó): la llamada a Cloudflare no retiene ninguna
+        // conexión de la base de datos. La decisión no mira si el usuario existe.
+        if (loginCaptchaPolicy.isRequired(normalizedEmail, clientIp, deviceId)) {
+            captchaGuard.requireValid(captchaToken, clientIp, CaptchaAction.LOGIN);
+        }
 
         // Se reserva el intento antes de comprobar la contraseña: una cuenta
         // bloqueada rechaza el login aunque la contraseña sea correcta, y la
@@ -267,6 +312,10 @@ public class AuthenticationService {
         // o un email inexistente (ver isUsableForLogin). No es una rama aparte
         // que imite el 401: así no puede desincronizarse nunca de él.
         if (!isUsableForLogin(user, passwordMatches)) {
+
+            // Señales de ataque por IP y global del CAPTCHA (antes de
+            // recordFailure, que puede lanzar el 429 de este mismo fallo).
+            loginCaptchaPolicy.recordFailure(clientIp);
 
             // Lanza AccountLockedException (429) si este fallo agota los intentos.
             int remainingAttempts = loginAttemptService.recordFailure(attempt);

@@ -65,8 +65,11 @@ interface AuthContextValue {
    * Inicia sesión: `POST /auth/login` (el servidor fija la cookie HttpOnly) y
    * después carga el usuario. Lanza el `ApiError` del login (401, 429...) para
    * que el formulario lo muestre.
+   *
+   * `captchaToken`: token de Cloudflare Turnstile, solo cuando la pantalla ya
+   * muestra el widget (tras un 400 `CAPTCHA_REQUIRED`); sin él no se envía el campo.
    */
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, captchaToken?: string) => Promise<void>;
   /**
    * Cierra la sesión EN EL SERVIDOR (`POST /auth/logout`, que borra la cookie) y,
    * solo si este lo confirma, también en la interfaz. Si no se pudo (red caída,
@@ -330,9 +333,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const login = useCallback(
-    async (email: string, password: string) => {
-      // `public`: un 401 es «credenciales incorrectas», no «sesión caducada».
-      await apiFetch('/auth/login', { method: 'POST', body: { email, password }, public: true });
+    async (email: string, password: string, captchaToken?: string) => {
+      // `public`: un 401 es «credenciales incorrectas», no «sesión caducada». El token del CAPTCHA solo
+      // va si la pantalla lo tiene (el login solo lo exige tras un 400 `CAPTCHA_REQUIRED`).
+      const body = captchaToken === undefined ? { email, password } : { email, password, captchaToken };
+      await apiFetch('/auth/login', { method: 'POST', body, public: true });
       // La cookie ya está en el navegador. Se carga el usuario antes de abrir la
       // sesión en la interfaz para no pintar un instante «sin rol».
       let me: User | null = null;

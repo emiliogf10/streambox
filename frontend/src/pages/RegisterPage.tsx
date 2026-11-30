@@ -7,11 +7,14 @@ import { Button } from '../components/Button';
 import { FormAlert } from '../components/FormAlert';
 import { FormField } from '../components/FormField';
 import { ResendVerificationButton } from '../components/ResendVerification';
+import { CaptchaField } from '../components/TurnstileWidget';
+import { useCaptcha } from '../hooks/useCaptcha';
+import type { CaptchaErrorOutcome } from '../hooks/useCaptcha';
 import { useCountdown } from '../hooks/useCountdown';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { ApiError, apiFetch, getErrorMessage } from '../lib/api';
 import { VERIFICATION_LINK_TTL_HOURS } from '../lib/emailVerification';
-import type { AcceptedResponse, RegisterRequest } from '../lib/types';
+import type { AcceptedResponse, RegisterBody, RegisterRequest } from '../lib/types';
 import { PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN, validateRegistration } from '../lib/validation';
 import type { RegisterErrors } from '../lib/validation';
 import { hasFieldErrors } from './admin/formErrors';
@@ -40,6 +43,29 @@ const FIELD_IDS: Record<keyof RegisterRequest, string> = {
 const USERNAME_RESERVED_HINT =
   'Si es el que usaste hace un momento, lo tiene reservado aquel registro hasta que caduque su enlace ' +
   `(${VERIFICATION_LINK_TTL_HOURS} h): elige otro.`;
+
+/**
+ * Aviso de cada error del CAPTCHA en el registro (decidido por `code`). El
+ * servidor lo comprueba ANTES que el nombre de usuario: un nombre ocupado sin
+ * token da `CAPTCHA_REQUIRED`, no 409, así que estos avisos no dicen nada de los datos.
+ */
+const CAPTCHA_ERROR_MESSAGES: Record<CaptchaErrorOutcome, string> = {
+  required: 'Por seguridad, completa la verificación de abajo y vuelve a pulsar «Crear cuenta».',
+  // Sin clave con la que pintar el widget (ver `useCaptcha`): no puede decir «completa la verificación de abajo».
+  'required-no-widget':
+    'Por seguridad, hace falta una verificación para crear la cuenta, pero no está disponible en este momento. ' +
+    'Inténtalo de nuevo más tarde.',
+  invalid:
+    'La verificación de seguridad no es válida o ha caducado. Espera a que se complete de nuevo y vuelve a pulsar «Crear cuenta».',
+  // El botón vuelve a funcionar con el siguiente token: no se manda esperar sin más (igual que en el login).
+  unavailable:
+    'No hemos podido comprobar la verificación de seguridad. Cuando vuelva a completarse, pulsa de nuevo «Crear cuenta»; ' +
+    'si sigue fallando, espera unos minutos.',
+};
+
+/** Qué hacer mientras el widget no ha dado su token (lo que se lee si se pulsa «Crear cuenta» antes de tiempo). */
+const CAPTCHA_WAITING_TEXT =
+  'Para crear la cuenta, completa la verificación. Suele hacerse sola en unos segundos; si aparece una casilla, márcala.';
 
 /** Propiedades de {@link CheckYourEmail}. */
 interface CheckYourEmailProps {
@@ -159,6 +185,17 @@ function CheckYourEmail({ email, onEditEmail }: CheckYourEmailProps) {
  *   esta pantalla (tras «Corregir el correo»), con {@link USERNAME_RESERVED_HINT}. (Un correo repetido ya NO da 409: el servidor
  *   contesta 202 igual que con uno nuevo, para no revelar quién tiene cuenta.)
  * - 429: bloquea el botón con cuenta atrás según `Retry-After`.
+ * - CAPTCHA (Cloudflare Turnstile, ver `hooks/useCaptcha`): con `enabled: true`
+ *   en `GET /api/auth/captcha` se exige SIEMPRE. La «Verificación de seguridad»
+ *   sale desde el principio. «Crear cuenta» no se bloquea por ella: al pulsarlo
+ *   se validan los campos (con sus errores y el foco en el primero) y, si están
+ *   bien pero aún no hay token, no se envía nada y el foco va al bloque, cuyo
+ *   estado dice qué falta (sin clave con la que pintar el widget se envía igual
+ *   y decide el servidor). El token va en
+ *   `captchaToken` y, tras cada envío que lo lleva, el widget se reinicia (un
+ *   solo uso). Los errores de validación del cliente no envían nada, así que no
+ *   lo gastan. 400 `CAPTCHA_REQUIRED`/`CAPTCHA_INVALID` y 503
+ *   `CAPTCHA_UNAVAILABLE` tienen su aviso. Sin CAPTCHA activado no se ve nada.
  * - Éxito (202): pantalla {@link CheckYourEmail}. La cuenta queda pendiente hasta
  *   que se pulse el enlace del correo (`/verificar-email`); no hay inicio de sesión automático.
  */
@@ -174,6 +211,7 @@ export function RegisterPage() {
   /** Nombre del último registro aceptado (202) en esta pantalla: ese registro lo tiene reservado. */
   const acceptedUsername = useRef<string | null>(null);
   const { remaining, start } = useCountdown(() => setFormError(''));
+  const captcha = useCaptcha({ action: 'register', requiredFromStart: true });
   // Aquí y no en `CheckYourEmail`: al volver al formulario el título también debe volver.
   useDocumentTitle(sentTo === null ? 'Crear cuenta' : 'Revisa tu correo');
 
@@ -203,6 +241,11 @@ export function RegisterPage() {
    * @param submittedUsername nombre enviado (recortado), para reconocer el 409 de un nombre que reserva el registro anterior
    */
   const showServerError = (error: unknown, submittedUsername: string) => {
+    const captchaError = captcha.handleError(error);
+    if (captchaError) {
+      setFormError(CAPTCHA_ERROR_MESSAGES[captchaError]);
+      return;
+    }
     if (error instanceof ApiError) {
       if (error.status === 429 && error.retryAfterSeconds) start(error.retryAfterSeconds);
 
@@ -250,16 +293,23 @@ export function RegisterPage() {
       focusFirstInvalid(errors);
       return;
     }
+    // Los campos están bien pero falta el token: no se envía y el foco va a la «Verificación de seguridad».
+    if (captcha.holdForToken()) return;
 
     setSubmitting(true);
+    // El token es de un solo uso: tras este envío (salga lo que salga) ya no vale. Sin token (CAPTCHA
+    // desactivado o configuración que no llegó) se envía igual: si hacía falta, el servidor lo dirá.
+    const captchaToken = captcha.token ?? undefined;
+    const body: RegisterBody = captchaToken === undefined ? data : { ...data, captchaToken };
     try {
       // 202 con un texto que es siempre el mismo: no dice nada de la cuenta y no se enseña.
-      await apiFetch<AcceptedResponse>('/users', { method: 'POST', body: data, public: true });
+      await apiFetch<AcceptedResponse>('/users', { method: 'POST', body, public: true });
       acceptedUsername.current = data.username;
       setSentTo(data.email);
     } catch (error) {
       showServerError(error, data.username);
     } finally {
+      if (captchaToken !== undefined) captcha.consumeToken();
       setSubmitting(false);
     }
   };
@@ -336,6 +386,8 @@ export function RegisterPage() {
           value={values.password}
           onChange={(e) => setField('password', e.target.value)}
         />
+        <CaptchaField captcha={captcha} waitingText={CAPTCHA_WAITING_TEXT} />
+        {/* Sin `inactive` por el CAPTCHA: se puede pulsar siempre y, si falta el token, se dice al pulsar. */}
         <Button type="submit" pending={submitting} inactive={blocked} className="mt-2 w-full">
           {submitting ? 'Creando cuenta...' : blocked ? `Reintentar en ${remaining} s` : 'Crear cuenta'}
         </Button>

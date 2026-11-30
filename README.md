@@ -111,6 +111,7 @@ La base de todos los endpoints es `/api`.
 | `POST` | `/api/auth/email-verification/resend` | Público | Pide otro enlace (`{"email"}`): 202 siempre igual; solo envía si la cuenta está pendiente (3 correos/h y 1/min por cuenta, en silencio); 429 por IP |
 | `POST` | `/api/auth/password-reset` | Público | «He olvidado mi contraseña» (`{"email"}`): 202 siempre igual, exista o no la cuenta; si la hay, envía un enlace `<STREAMBOX_PUBLIC_URL>/restablecer-contrasena#token=…` (1 h, un solo uso; pedir otro invalida el anterior; 3 correos/h y 1/min por cuenta, en silencio); 400 si el email está mal formado; 429 por IP (5/h) |
 | `POST` | `/api/auth/password-reset/confirm` | Público | Fija la contraseña nueva (`{"token", "newPassword"}`): 204 sin cookies (no inicia sesión; deja el correo confirmado, invalida los enlaces pendientes y cierra todas las sesiones); 400 `INVALID_RESET_TOKEN` si el token no existe, caducó o ya se usó; 400 `VALIDATION_ERROR` en `newPassword` si no cumple la política (el token sigue valiendo); 429 por IP (20/15 min) |
+| `GET` | `/api/auth/captcha` | Público | Configuración del CAPTCHA (Cloudflare Turnstile) para el frontend: `{"enabled": true, "siteKey": "…"}` o `{"enabled": false, "siteKey": null}`; nunca la clave secreta. Con el CAPTCHA activado, el registro exige siempre `captchaToken` y el login solo con señales de ataque (400 `CAPTCHA_REQUIRED`/`CAPTCHA_INVALID`, 503 `CAPTCHA_UNAVAILABLE`) |
 | `POST` | `/api/auth/login` | Público | Autenticación mediante email y contraseña; 204 sin cuerpo con tres cookies HttpOnly: `streambox_token` (JWT de acceso, 15 min), `streambox_refresh` (refresh token, `Path=/api/auth`) y `streambox_device` (cookie de dispositivo firmada, `Path=/api/auth`, 30 días; ver «Cookie de dispositivo» más abajo). Un fallo responde 401 con `remainingAttempts`; al 5.º, 429 `ACCOUNT_LOCKED`. Una cuenta con el correo sin confirmar recibe **el mismo 401** aunque la contraseña sea correcta (y cuenta como intento), para no revelar qué emails tienen cuenta; la interfaz muestra entonces la pista de confirmar el correo |
 | `POST` | `/api/auth/refresh` | Público (cookie `streambox_refresh`) | Renueva la sesión sin contraseña: 204 con un JWT nuevo y el refresh token rotado. Exige `X-Requested-With: StreamBox` (403 `CSRF_REJECTED`); 401 `SESSION_EXPIRED` si el refresh no sirve (reutilizar uno ya rotado revoca la sesión); 429 por IP |
 | `POST` | `/api/auth/logout` | Público | Revoca la sesión del refresh token de la cookie y borra las dos cookies; 204 (403 `CSRF_REJECTED` sin `X-Requested-With: StreamBox`) |
@@ -204,6 +205,7 @@ Abre **http://localhost:8088**. Comandos útiles:
 | `docker compose down` | Parar todo **conservando** los datos |
 | `docker compose down -v` | Parar todo y **borrar** la base de datos |
 | `docker compose up -d --build` | Reconstruir tras cambiar el código |
+| `docker compose -f docker-compose.yml -f docker-compose.captcha.yml up -d` | Con el CAPTCHA activado (exige `STREAMBOX_CAPTCHA_SITE_KEY` y `STREAMBOX_CAPTCHA_SECRET_KEY` en `.env`; da salida a Internet solo al backend) |
 
 Cómo está montado:
 
@@ -239,6 +241,9 @@ Configura las siguientes variables de entorno en tu sistema o en tu IDE:
 | `STREAMBOX_HTTP_MAX_REQUEST_BODY` | Tamaño máximo del cuerpo de una petición; por encima, 413 `PAYLOAD_TOO_LARGE`. Mayor que 0 y como mucho `10MB`. nginx aplica el mismo límite (`client_max_body_size`): si lo cambias, cambia los dos | `64KB` |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | Solo perfil `prod`: conexión a PostgreSQL | — |
 | `STREAMBOX_PUBLIC_URL` | URL de la web para los enlaces de los correos (obligatoria en `prod`; nunca se toma de la cabecera `Host`) | `http://localhost:5173` (Docker: `http://localhost:8088`) |
+| `STREAMBOX_CAPTCHA_ENABLED` | Activa el CAPTCHA (Cloudflare Turnstile) en el registro y en el login con señales de ataque. **Activado por defecto en `prod`** (sin las claves no arranca; para quitarlo, `false` explícito). `docker compose` lo fija a `false`; para activarlo, añade `-f docker-compose.captcha.yml` | `false` (`prod`: `true`) |
+| `STREAMBOX_CAPTCHA_SITE_KEY`, `STREAMBOX_CAPTCHA_SECRET_KEY` | Claves de Turnstile (la de sitio es pública; la secreta, nunca en git). Para pruebas, las de Cloudflare: `1x00000000000000000000AA` y `1x0000000000000000000000000000000AA` | — |
+| `STREAMBOX_CAPTCHA_ALLOWED_HOSTNAMES` | Dominios que debe devolver Cloudflare para aceptar un token (vacío = no se comprueba, con un aviso al arrancar) | — |
 | `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT` (y `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`) | Servidor SMTP. Obligatorio en `prod` (sin él no arranca); en `dev`, si falta, los correos (con el enlace de confirmación) se escriben en la consola del backend (línea de `LoggingEmailSender`) | — (Docker: Mailpit, `mailpit:1025`) |
 | `STREAMBOX_EMAIL_FROM` | Remitente de los correos | `StreamBox <no-reply@streambox.local>` |
 | `STREAMBOX_EMAIL_PASSWORD_RESET_TTL` | Vida del enlace de «He olvidado mi contraseña» (entre `5m` y `24h`; fuera de ese rango la aplicación no arranca). Si la cambias, cambia también los textos que dicen «1 hora» (`frontend/src/lib/passwordReset.ts` y la descripción del OpenAPI) | `1h` |
@@ -250,7 +255,7 @@ Configura las siguientes variables de entorno en tu sistema o en tu IDE:
 | Perfil | Cuándo | Qué hace |
 | :--- | :--- | :--- |
 | `dev` (por defecto) | Desarrollo local | Esquema gestionado por Flyway (Hibernate solo valida), SQL visible en el log, Swagger activado |
-| `prod` | Producción (`SPRING_PROFILES_ACTIVE=prod`) | logs en formato JSON (ECS), sin SQL en logs, Swagger desactivado, errores sin detalles. Requiere `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `STREAMBOX_PUBLIC_URL` y `SPRING_MAIL_HOST` |
+| `prod` | Producción (`SPRING_PROFILES_ACTIVE=prod`) | logs en formato JSON (ECS), sin SQL en logs, Swagger desactivado, errores sin detalles. Requiere `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `STREAMBOX_PUBLIC_URL`, `SPRING_MAIL_HOST` y las claves del CAPTCHA (o `STREAMBOX_CAPTCHA_ENABLED=false`) |
 | `test` | Lo activan los tests (`@ActiveProfiles("test")`) | H2 en memoria y un secreto JWT fijo de pruebas: **no necesitas definir `JWT_SECRET` para ejecutar los tests** |
 
 > **Conexión a la base de datos.** Copia `streambox/src/main/resources/application-local.properties.example` como `application-local.properties` (en la misma carpeta, ignorado en Git) y rellénalo con tu conexión: **PostgreSQL local** (opción A, la URL por defecto es `localhost:5432/streambox`) o **Supabase** (opción B, con la cadena *Session pooler*; después ejecuta `docs/supabase-seguridad.sql`, ver el [manual](docs/MANUAL_PROGRAMADOR.md), sección 4.5). Ahí también puedes fijar el secreto JWT. Los tests no usan ese archivo: tienen su propia base H2 en memoria.

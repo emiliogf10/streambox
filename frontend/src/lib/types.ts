@@ -338,11 +338,33 @@ export interface User {
   genresOnboardingPending?: boolean;
 }
 
-/** Cuerpo de `POST /api/users` (registro público; el servidor siempre crea rol `USER`). */
+/**
+ * Campos del formulario de registro (`POST /api/users`, público; el servidor
+ * siempre crea rol `USER`). El token del CAPTCHA va aparte, en {@link RegisterBody}:
+ * no es un campo que escriba el usuario.
+ */
 export interface RegisterRequest {
   username: string;
   email: string;
   password: string;
+}
+
+/**
+ * Cuerpo completo de `POST /api/users`: los campos del formulario más el token
+ * de Cloudflare Turnstile cuando el CAPTCHA está activado (si no, se omite).
+ */
+export interface RegisterBody extends RegisterRequest {
+  captchaToken?: string;
+}
+
+/**
+ * Configuración pública del CAPTCHA (`GET /api/auth/captcha`). No cambia sin
+ * reiniciar el servidor; `siteKey` es la clave PÚBLICA del widget (la secreta
+ * nunca sale del backend) y es `null` con el CAPTCHA desactivado.
+ */
+export interface CaptchaConfig {
+  enabled: boolean;
+  siteKey: string | null;
 }
 
 /**

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import java.io.ByteArrayInputStream;
@@ -270,7 +271,7 @@ class RequestBodySizeLimitTomcatIntegrationTest {
 
         assertPayloadTooLarge(response, LOGIN);
         assertNoErrorLogged(output, logStart);
-        verify(authenticationService, never()).login(any(), any(), any(), any());
+        verify(authenticationService, never()).login(any(), any(), any(), any(), any());
     }
 
     /**
@@ -295,7 +296,7 @@ class RequestBodySizeLimitTomcatIntegrationTest {
         assertEquals("MALFORMED_REQUEST", body.path("code").asText(), response.body());
         assertEquals(LOGIN, body.path("path").asText(), response.body());
         assertNoErrorLogged(output, logStart);
-        verify(authenticationService, never()).login(any(), any(), any(), any());
+        verify(authenticationService, never()).login(any(), any(), any(), any(), any());
     }
 
     /**
@@ -328,13 +329,16 @@ class RequestBodySizeLimitTomcatIntegrationTest {
         for (int i = 0; i < 5; i++) {
             assertPayloadTooLarge(send(post(LOGIN, oversized, false)), LOGIN);
         }
-        verify(authenticationService, never()).login(any(), any(), any(), any());
+        verify(authenticationService, never()).login(any(), any(), any(), any(), any());
 
         String normal = "{\"email\":\"nadie" + DOMAIN + "\",\"password\":\"Una-Contraseña-Cualquiera\"}";
         assertEquals(401, send(post(LOGIN, normal, false)).statusCode());
         assertEquals(401, send(post(LOGIN, normal, false)).statusCode());
         HttpResponse<String> limited = send(post(LOGIN, normal, false));
         assertEquals(429, limited.statusCode(), "el límite sigue activo: " + limited.body());
+        // Control de los verify(never()) de esta clase: el controlador llama a la sobrecarga de 5 argumentos
+        // (con captchaToken). Con la de 4, el never() pasaba aunque el login llegara al servicio (QA-CAP-3).
+        verify(authenticationService, times(2)).login(any(), any(), any(), any(), any());
     }
 
     /**

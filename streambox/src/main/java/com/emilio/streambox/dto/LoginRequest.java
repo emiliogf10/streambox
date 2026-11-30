@@ -1,5 +1,8 @@
 package com.emilio.streambox.dto;
 
+import com.emilio.streambox.security.captcha.TurnstileCaptchaVerifier;
+
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -69,4 +72,23 @@ public class LoginRequest {
     @Size(max = MAX_PASSWORD_LENGTH,
             message = "La contraseña no puede tener más de " + MAX_PASSWORD_LENGTH + " caracteres")
     private String password;
+
+    /**
+     * Token de Cloudflare Turnstile (opcional).
+     *
+     * <p>Solo se exige cuando hay señales de ataque: el login responde 400
+     * {@code CAPTCHA_REQUIRED} y el frontend pinta el widget (ver
+     * {@code LoginCaptchaPolicy}). Si no hace falta, se ignora sin llamar a
+     * Cloudflare (no se gasta). Sin anotaciones de validación a propósito: un
+     * token vacío cuenta como ausente y uno demasiado largo (más de
+     * {@value TurnstileCaptchaVerifier#MAX_TOKEN_LENGTH} caracteres) como
+     * inválido, con los códigos del CAPTCHA y no con {@code VALIDATION_ERROR},
+     * para que el frontend reaccione igual que con cualquier otro token malo.</p>
+     */
+    @Schema(description = "Token del widget de Cloudflare Turnstile (action=\"login\"). Opcional: solo hace "
+            + "falta cuando el login responde 400 CAPTCHA_REQUIRED (tras varios fallos de la cuenta, de "
+            + "esta IP o de toda la aplicación); si no hace falta, se ignora. Es de un solo uso: tras "
+            + "cada envío hay que pedir otro al widget.",
+            maxLength = TurnstileCaptchaVerifier.MAX_TOKEN_LENGTH)
+    private String captchaToken;
 }
