@@ -35,7 +35,8 @@ import com.emilio.streambox.exception.CaptchaInvalidException;
 import com.emilio.streambox.exception.CaptchaRequiredException;
 import com.emilio.streambox.exception.CaptchaUnavailableException;
 import com.emilio.streambox.repository.UserRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Registro ({@code POST /api/users}) con el CAPTCHA activado.

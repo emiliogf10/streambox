@@ -41,8 +41,9 @@ import com.emilio.streambox.entity.User;
 import com.emilio.streambox.exception.CaptchaRequiredException;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.AuthCookieService;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Login ({@code POST /api/auth/login}) con el CAPTCHA activado y la señal de

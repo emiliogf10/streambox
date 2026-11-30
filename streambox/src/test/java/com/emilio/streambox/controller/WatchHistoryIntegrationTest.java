@@ -43,8 +43,9 @@ import com.emilio.streambox.repository.MovieRepository;
 import com.emilio.streambox.repository.SeriesRepository;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Tests de punta a punta del <b>historial de visionado</b>
@@ -163,29 +164,29 @@ class WatchHistoryIntegrationTest {
         assertEquals(2, history.size());
         for (JsonNode entry : history) {
             Set<String> fields = new HashSet<>();
-            entry.fieldNames().forEachRemaining(fields::add);
+            entry.propertyNames().forEach(fields::add);
             assertEquals(ENTRY_FIELDS, fields);
         }
         JsonNode episode = history.get(0);
-        assertEquals("EPISODE", episode.get("type").asText());
+        assertEquals("EPISODE", episode.get("type").asString());
         assertEquals(dark12.getId(), episode.get("id").asLong());
-        assertEquals("Episodio 1x2", episode.get("title").asText());
-        assertEquals("https://example.com/serie.jpg", episode.get("imageUrl").asText());
+        assertEquals("Episodio 1x2", episode.get("title").asString());
+        assertEquals("https://example.com/serie.jpg", episode.get("imageUrl").asString());
         assertEquals(1, episode.get("seasonNumber").asInt());
         assertEquals(2, episode.get("episodeNumber").asInt());
         assertEquals(dark.getId(), episode.get("seriesId").asLong());
-        assertEquals("Dark", episode.get("seriesTitle").asText());
+        assertEquals("Dark", episode.get("seriesTitle").asString());
         assertEquals(2700, episode.get("positionSeconds").asInt());
         assertEquals(2700, episode.get("durationSeconds").asInt());
         assertTrue(episode.get("finished").asBoolean());
         assertTrue(episode.get("watched").asBoolean());
-        assertEquals("2026-01-01T00:00:01Z", episode.get("updatedAt").asText());
+        assertEquals("2026-01-01T00:00:01Z", episode.get("updatedAt").asString());
 
         JsonNode movie = history.get(1);
-        assertEquals("MOVIE", movie.get("type").asText());
+        assertEquals("MOVIE", movie.get("type").asString());
         assertEquals(dune.getId(), movie.get("id").asLong());
-        assertEquals("Dune", movie.get("title").asText());
-        assertEquals("https://example.com/image.jpg", movie.get("imageUrl").asText());
+        assertEquals("Dune", movie.get("title").asString());
+        assertEquals("https://example.com/image.jpg", movie.get("imageUrl").asString());
         for (String field : List.of("seasonNumber", "episodeNumber", "seriesId", "seriesTitle")) {
             assertTrue(movie.get(field).isNull(), field);
         }
@@ -193,7 +194,7 @@ class WatchHistoryIntegrationTest {
         assertEquals(8160, movie.get("durationSeconds").asInt());
         assertEquals(false, movie.get("finished").asBoolean());
         assertEquals(false, movie.get("watched").asBoolean());
-        assertEquals("2026-01-01T00:00:00Z", movie.get("updatedAt").asText());
+        assertEquals("2026-01-01T00:00:00Z", movie.get("updatedAt").asString());
     }
 
     /**
@@ -298,13 +299,13 @@ class WatchHistoryIntegrationTest {
         JsonNode byDefault = json(get(HISTORY).header("Authorization", aliceToken));
         assertEquals(12, byDefault.size());
         List<String> titles = new ArrayList<>();
-        byDefault.forEach(entry -> titles.add(entry.get("title").asText()));
+        byDefault.forEach(entry -> titles.add(entry.get("title").asString()));
         assertEquals("Película 12", titles.get(0));
         assertEquals("Película 1", titles.get(11));
 
         JsonNode one = json(get(HISTORY).param("limit", "1").header("Authorization", aliceToken));
         assertEquals(1, one.size());
-        assertEquals("Película 12", one.get(0).get("title").asText());
+        assertEquals("Película 12", one.get(0).get("title").asString());
         assertEquals(13, json(get(HISTORY).param("limit", "24").header("Authorization", aliceToken)).size());
     }
 
@@ -411,14 +412,14 @@ class WatchHistoryIntegrationTest {
 
         JsonNode history = paths.get(HISTORY).get("get");
         JsonNode stats = paths.get(STATS).get("get");
-        assertEquals("getWatchHistory", history.get("operationId").asText());
-        assertEquals("getWatchStats", stats.get("operationId").asText());
+        assertEquals("getWatchHistory", history.get("operationId").asString());
+        assertEquals("getWatchStats", stats.get("operationId").asString());
         assertEquals("#/components/schemas/WatchHistoryItemResponse", history.at("/responses/200/content")
-                .elements().next().at("/schema/items/$ref").asText());
+                .values().iterator().next().at("/schema/items/$ref").asString());
         assertEquals("#/components/schemas/WatchStatsResponse", stats.at("/responses/200/content")
-                .elements().next().at("/schema/$ref").asText());
+                .values().iterator().next().at("/schema/$ref").asString());
         for (String path : List.of(CONTINUE + "/movies/{movieId}", CONTINUE + "/series/{seriesId}")) {
-            assertTrue(paths.get(path).get("delete").get("description").asText().contains(HISTORY), path);
+            assertTrue(paths.get(path).get("delete").get("description").asString().contains(HISTORY), path);
         }
     }
 
@@ -435,9 +436,9 @@ class WatchHistoryIntegrationTest {
 
         for (String schema : List.of("WatchProgressResponse", "EpisodeProgressResponse", "WatchHistoryItemResponse")) {
             JsonNode watched = schemas.at("/" + schema + "/properties/watched");
-            assertEquals("boolean", watched.get("type").asText(), schema);
-            assertTrue(watched.get("description").asText().contains("alguna vez"), schema);
-            assertTrue(schemas.at("/" + schema + "/properties/finished/description").asText().contains("ACTUAL"),
+            assertEquals("boolean", watched.get("type").asString(), schema);
+            assertTrue(watched.get("description").asString().contains("alguna vez"), schema);
+            assertTrue(schemas.at("/" + schema + "/properties/finished/description").asString().contains("ACTUAL"),
                     schema);
         }
     }
@@ -449,7 +450,7 @@ class WatchHistoryIntegrationTest {
     /** Identificación compacta de cada entrada: {@code TIPO:id}. */
     private static Set<String> keys(JsonNode history) {
         Set<String> keys = new HashSet<>();
-        history.forEach(entry -> keys.add(entry.get("type").asText() + ":" + entry.get("id").asLong()));
+        history.forEach(entry -> keys.add(entry.get("type").asString() + ":" + entry.get("id").asLong()));
         return keys;
     }
 

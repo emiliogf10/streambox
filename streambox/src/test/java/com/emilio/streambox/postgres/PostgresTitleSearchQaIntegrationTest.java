@@ -25,10 +25,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.emilio.streambox.entity.Genre;
 import com.emilio.streambox.entity.Role;
 import com.emilio.streambox.service.MovieService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.persistence.EntityManagerFactory;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Revisión de QA de la búsqueda por título sin acentos y tolerante a erratas
@@ -195,9 +196,9 @@ class PostgresTitleSearchQaIntegrationTest extends PostgresIntegrationTestSuppor
 
         assertEquals(400, response.getStatus(), response.getContentAsString());
         JsonNode body = objectMapper.readTree(response.getContentAsString());
-        assertEquals("VALIDATION_ERROR", body.get("code").asText());
+        assertEquals("VALIDATION_ERROR", body.get("code").asString());
         assertEquals("La búsqueda no puede superar los 150 caracteres",
-                body.path("validationErrors").path("title").asText());
+                body.path("validationErrors").path("title").asString());
     }
 
     static Stream<org.junit.jupiter.params.provider.Arguments> endpointsWithTooLongText() {
@@ -292,7 +293,7 @@ class PostgresTitleSearchQaIntegrationTest extends PostgresIntegrationTestSuppor
 
     private static List<String> titles(JsonNode page) {
         List<String> titles = new ArrayList<>();
-        page.get("content").forEach(item -> titles.add(item.get("title").asText()));
+        page.get("content").forEach(item -> titles.add(item.get("title").asString()));
         return titles;
     }
 

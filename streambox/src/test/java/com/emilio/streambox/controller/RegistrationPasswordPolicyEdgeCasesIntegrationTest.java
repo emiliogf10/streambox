@@ -24,8 +24,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Casos límite de la política de contraseñas del registro que no cubre
@@ -259,8 +259,8 @@ class RegistrationPasswordPolicyEdgeCasesIntegrationTest {
                 () -> "Estado inesperado " + status + ": " + contentOf(response));
         if (status == 400) {
             JsonNode body = objectMapper.readTree(contentOf(response));
-            assertEquals("VALIDATION_ERROR", body.path("code").asText());
-            String message = body.path("validationErrors").path("password").asText();
+            assertEquals("VALIDATION_ERROR", body.path("code").asString());
+            String message = body.path("validationErrors").path("password").asString();
             assertTrue(java.util.List.of(LENGTH, BYTES, COMMON, PERSONAL).contains(message), message);
         } else {
             assertFalse(contentOf(response).contains("password"), "La respuesta no debe incluir la contraseña");

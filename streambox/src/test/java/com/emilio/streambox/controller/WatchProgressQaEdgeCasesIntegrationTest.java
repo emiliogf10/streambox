@@ -44,8 +44,9 @@ import com.emilio.streambox.repository.MovieRepository;
 import com.emilio.streambox.repository.SeriesRepository;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Revisión independiente (QA) del progreso de visionado y de «Seguir viendo»:
@@ -527,7 +528,7 @@ class WatchProgressQaEdgeCasesIntegrationTest {
     }
 
     private static List<String> keys(JsonNode row) {
-        return row.valueStream().map(node -> node.get("type").asText() + ":" + node.get("id").asLong()).toList();
+        return row.valueStream().map(node -> node.get("type").asString() + ":" + node.get("id").asLong()).toList();
     }
 
     private int countRows(String table) {

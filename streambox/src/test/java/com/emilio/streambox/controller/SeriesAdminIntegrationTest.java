@@ -58,7 +58,8 @@ import com.emilio.streambox.repository.SeriesRepository;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
 import com.emilio.streambox.service.EpisodeService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Tests de las escrituras del catálogo de series (solo ADMIN): alta, edición y

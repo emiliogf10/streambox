@@ -8,9 +8,6 @@ import com.emilio.streambox.repository.GenreRepository;
 import com.emilio.streambox.repository.MovieRepository;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,6 +35,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import tools.jackson.databind.ObjectMapper;
+
 /** Tests de integración para {@link GenreController}. */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -58,9 +57,7 @@ class GenreControllerIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        objectMapper = new ObjectMapper()
-                .registerModule(new JavaTimeModule())
-                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        objectMapper = new ObjectMapper();
 
         User admin = new User();
         admin.setEmailVerifiedAt(Instant.now()); // cuenta verificada (V9)
@@ -80,7 +77,6 @@ class GenreControllerIntegrationTest {
         user.setCreatedAt(Instant.now());
         userToken = "Bearer " + jwtService.generateToken(userRepository.save(user));
     }
-
 
     @Test
     void getGenresSinTokenRetorna401() throws Exception {

@@ -30,9 +30,10 @@ import com.emilio.streambox.entity.Role;
 import com.emilio.streambox.entity.User;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.AuthCookieService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.servlet.http.Cookie;
+
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Cambiar la contraseña y cerrar sesión en todos los dispositivos hacen

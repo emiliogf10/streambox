@@ -46,12 +46,14 @@ import com.emilio.streambox.repository.SeriesRepository;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
 import com.emilio.streambox.service.SeriesService;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import jakarta.persistence.EntityManagerFactory;
+
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Tests de punta a punta de {@code GET /api/series/{id}/similar} («Series
@@ -99,7 +101,14 @@ class SimilarSeriesIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private EntityManagerFactory entityManagerFactory;
 
-    private final ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
+    /**
+     * Jackson 3 ya serializa {@code java.time} en ISO-8601 sin módulos; se activa
+     * {@code FAIL_ON_UNKNOWN_PROPERTIES} (desactivado por defecto en Jackson 3) para
+     * que leer la respuesta en su DTO siga fallando si la API envía un campo que el DTO no tiene.
+     */
+    private final ObjectMapper objectMapper = JsonMapper.builder()
+            .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .build();
 
     private String userToken;
     private Genre action;
@@ -289,7 +298,7 @@ class SimilarSeriesIntegrationTest {
         JsonNode detail = errorBody(get("/api/series/" + id).header("Authorization", userToken), 400);
         JsonNode movies = errorBody(get("/api/movies/" + id + "/similar").header("Authorization", userToken), 400);
 
-        assertEquals("VALIDATION_ERROR", similar.get("code").asText());
+        assertEquals("VALIDATION_ERROR", similar.get("code").asString());
         assertSameError(detail, similar);
         assertSameError(movies, similar);
     }
@@ -308,7 +317,7 @@ class SimilarSeriesIntegrationTest {
                 .header("Authorization", userToken), 404);
         JsonNode detail = errorBody(get("/api/series/" + MISSING_ID).header("Authorization", userToken), 404);
 
-        assertEquals("RESOURCE_NOT_FOUND", similar.get("code").asText());
+        assertEquals("RESOURCE_NOT_FOUND", similar.get("code").asString());
         assertSameError(detail, similar);
     }
 
@@ -330,7 +339,7 @@ class SimilarSeriesIntegrationTest {
                 .header("Authorization", userToken), 404);
 
         assertSameError(missingOrigin, emptyOrigin);
-        assertEquals("/api/series/" + hidden.getId() + "/similar", emptyOrigin.get("path").asText());
+        assertEquals("/api/series/" + hidden.getId() + "/similar", emptyOrigin.get("path").asString());
     }
 
     @Test
@@ -435,12 +444,12 @@ class SimilarSeriesIntegrationTest {
             }
         }
         assertTrue(actual.has("message"));
-        assertFalse(actual.get("message").asText().isBlank());
+        assertFalse(actual.get("message").asString().isBlank());
     }
 
     private static Set<String> fieldNames(JsonNode node) {
         Set<String> names = new HashSet<>();
-        for (Iterator<String> it = node.fieldNames(); it.hasNext();) {
+        for (Iterator<String> it = node.propertyNames().iterator(); it.hasNext();) {
             names.add(it.next());
         }
         return names;

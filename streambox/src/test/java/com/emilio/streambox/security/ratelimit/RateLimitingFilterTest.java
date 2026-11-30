@@ -22,6 +22,8 @@ import com.emilio.streambox.security.ratelimit.SlidingWindowCounterTest.MutableC
 
 import jakarta.servlet.http.Cookie;
 
+import tools.jackson.databind.json.JsonMapper;
+
 /**
  * Tests unitarios de {@link RateLimitingFilter}: qué peticiones cuentan como
  * login o registro.
@@ -51,7 +53,7 @@ class RateLimitingFilterTest {
                     new RateLimitProperties.Lockout(5, Duration.ofMinutes(15), 5, Duration.ofDays(30)),
                     100_000),
             new MutableClock(),
-            new SecurityErrorResponseWriter(),
+            new SecurityErrorResponseWriter(new JsonMapper()),
             PathPatternRequestMatcher.withDefaults());
 
     /**

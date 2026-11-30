@@ -26,8 +26,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.emilio.streambox.dto.ErrorCode;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Las respuestas de error del OpenAPI ({@code /v3/api-docs}) documentan
@@ -77,7 +78,7 @@ class OpenApiErrorResponseDocumentationIntegrationTest {
         JsonNode schema = apiDocs().path("components").path("schemas").path("ErrorResponse");
 
         assertFalse(schema.isMissingNode(), "ErrorResponse debe estar en components.schemas");
-        assertEquals("object", schema.path("type").asText());
+        assertEquals("object", schema.path("type").asString());
 
         Set<String> properties = fieldNames(schema.path("properties"));
         Set<String> expected = new HashSet<>(ALWAYS_PRESENT);
@@ -85,13 +86,13 @@ class OpenApiErrorResponseDocumentationIntegrationTest {
         assertEquals(expected, properties);
 
         for (String property : properties) {
-            assertFalse(schema.path("properties").path(property).path("description").asText().isBlank(),
+            assertFalse(schema.path("properties").path(property).path("description").asString().isBlank(),
                     () -> "El campo " + property + " debe tener descripción");
         }
 
-        assertEquals("date-time", schema.at("/properties/timestamp/format").asText());
-        assertEquals("integer", schema.at("/properties/status/type").asText());
-        assertEquals("string", schema.at("/properties/validationErrors/additionalProperties/type").asText());
+        assertEquals("date-time", schema.at("/properties/timestamp/format").asString());
+        assertEquals("integer", schema.at("/properties/status/type").asString());
+        assertEquals("string", schema.at("/properties/validationErrors/additionalProperties/type").asString());
     }
 
     /**
@@ -105,19 +106,19 @@ class OpenApiErrorResponseDocumentationIntegrationTest {
         JsonNode schema = apiDocs().at("/components/schemas/ErrorResponse");
 
         Set<String> required = new HashSet<>();
-        schema.path("required").forEach(node -> required.add(node.asText()));
+        schema.path("required").forEach(node -> required.add(node.asString()));
         assertEquals(ALWAYS_PRESENT, required);
 
         JsonNode remainingAttempts = schema.at("/properties/remainingAttempts");
-        assertTrue(remainingAttempts.path("type").isTextual(), remainingAttempts::toString);
-        assertEquals("integer", remainingAttempts.path("type").asText());
+        assertTrue(remainingAttempts.path("type").isString(), remainingAttempts::toString);
+        assertEquals("integer", remainingAttempts.path("type").asString());
         assertEquals(1, remainingAttempts.path("minimum").asInt());
-        assertTrue(remainingAttempts.path("description").asText().contains("ACCOUNT_LOCKED"));
+        assertTrue(remainingAttempts.path("description").asString().contains("ACCOUNT_LOCKED"));
 
         JsonNode validationErrors = schema.at("/properties/validationErrors");
-        assertTrue(validationErrors.path("type").isTextual(), validationErrors::toString);
-        assertEquals("object", validationErrors.path("type").asText());
-        assertTrue(validationErrors.path("description").asText().contains("VALIDATION_ERROR"));
+        assertTrue(validationErrors.path("type").isString(), validationErrors::toString);
+        assertEquals("object", validationErrors.path("type").asString());
+        assertTrue(validationErrors.path("description").asString().contains("VALIDATION_ERROR"));
     }
 
     /**
@@ -130,12 +131,12 @@ class OpenApiErrorResponseDocumentationIntegrationTest {
         JsonNode code = apiDocs().at("/components/schemas/ErrorResponse/properties/code");
 
         Set<String> documented = new TreeSet<>();
-        code.path("enum").forEach(node -> documented.add(node.asText()));
+        code.path("enum").forEach(node -> documented.add(node.asString()));
         Set<String> expected = Arrays.stream(ErrorCode.values()).map(Enum::name)
                 .collect(Collectors.toCollection(TreeSet::new));
         assertEquals(expected, documented);
 
-        String description = code.path("description").asText();
+        String description = code.path("description").asString();
         for (ErrorCode value : ErrorCode.values()) {
             assertTrue(description.contains(value.name()),
                     () -> "La descripción de code debe explicar " + value.name());
@@ -186,8 +187,8 @@ class OpenApiErrorResponseDocumentationIntegrationTest {
         assertEquals("#/components/schemas/MovieResponse", schemaRef(paths, "/api/movies/{id}", "get", "200"));
         assertEquals("#/components/schemas/MoviePageResponse", schemaRef(paths, "/api/movies", "get", "200"));
         assertEquals("#/components/schemas/GenreResponse", paths.path("/api/genres").path("get")
-                .path("responses").path("200").path("content").elements().next()
-                .at("/schema/items/$ref").asText());
+                .path("responses").path("200").path("content").values().iterator().next()
+                .at("/schema/items/$ref").asString());
 
         assertTrue(paths.at("/~1api~1genres~1{id}/delete/responses/204").isObject());
         assertTrue(paths.at("/~1api~1genres~1{id}/delete/responses/204/content").isMissingNode());
@@ -219,8 +220,8 @@ class OpenApiErrorResponseDocumentationIntegrationTest {
 
             assertFalse(header.isMissingNode(), () -> "Falta Retry-After en el 429 de " + path);
             assertTrue(header.path("required").asBoolean(), header::toString);
-            assertFalse(header.path("description").asText().isBlank());
-            assertEquals("integer", header.at("/schema/type").asText());
+            assertFalse(header.path("description").asString().isBlank());
+            assertEquals("integer", header.at("/schema/type").asString());
             assertEquals(1, header.at("/schema/minimum").asInt());
         }
     }
@@ -252,7 +253,7 @@ class OpenApiErrorResponseDocumentationIntegrationTest {
                         errorResponses++;
                         if (!fieldNames(content).equals(Set.of(JSON))) {
                             problems.add(where + ": debe tener solo contenido " + JSON + " y tiene " + content);
-                        } else if (!ERROR_REF.equals(content.path(JSON).path("schema").path("$ref").asText())
+                        } else if (!ERROR_REF.equals(content.path(JSON).path("schema").path("$ref").asString())
                                 || content.path(JSON).path("schema").size() != 1) {
                             problems.add(where + ": el esquema debe ser solo ErrorResponse y es "
                                     + content.path(JSON).path("schema"));
@@ -274,9 +275,10 @@ class OpenApiErrorResponseDocumentationIntegrationTest {
 
     /**
      * Compara el esquema documentado con dos errores reales, uno por cada
-     * serializador de la API: el 401 sin token lo escribe
-     * {@code SecurityErrorResponseWriter} (Jackson 2) y el 400 de validación
-     * del login, {@code GlobalExceptionHandler} (Jackson 3). Todo campo del
+     * vía por la que salen los errores de la API: el 401 sin token lo escribe
+     * {@code SecurityErrorResponseWriter} (desde un filtro) y el 400 de
+     * validación del login, {@code GlobalExceptionHandler} (Spring MVC); los dos
+     * con el {@code JsonMapper} de Jackson 3 de Spring Boot. Todo campo del
      * JSON real debe estar documentado y todo campo obligatorio del esquema
      * debe venir en el JSON.
      */
@@ -285,7 +287,7 @@ class OpenApiErrorResponseDocumentationIntegrationTest {
         JsonNode schema = apiDocs().at("/components/schemas/ErrorResponse");
         Set<String> documented = fieldNames(schema.path("properties"));
         Set<String> required = new HashSet<>();
-        schema.path("required").forEach(node -> required.add(node.asText()));
+        schema.path("required").forEach(node -> required.add(node.asString()));
 
         JsonNode unauthorized = json(mockMvc.perform(get("/api/users/me")).andReturn().getResponse());
         JsonNode invalidLogin = json(mockMvc.perform(post("/api/auth/login")
@@ -297,7 +299,7 @@ class OpenApiErrorResponseDocumentationIntegrationTest {
                         .content("{\"email\":\"no-es-email\",\"password\":\"\"}"))
                 .andReturn().getResponse());
 
-        assertEquals("VALIDATION_ERROR", invalidLogin.path("code").asText());
+        assertEquals("VALIDATION_ERROR", invalidLogin.path("code").asString());
         assertTrue(invalidLogin.has("validationErrors"), invalidLogin::toString);
 
         for (JsonNode body : List.of(unauthorized, invalidLogin)) {
@@ -328,10 +330,10 @@ class OpenApiErrorResponseDocumentationIntegrationTest {
      */
     private static String schemaRef(JsonNode paths, String path, String method, String code) {
         JsonNode content = paths.path(path).path(method).path("responses").path(code).path("content");
-        if (!content.elements().hasNext()) {
+        if (content.isEmpty()) {
             return "";
         }
-        return content.elements().next().path("schema").path("$ref").asText();
+        return content.values().iterator().next().path("schema").path("$ref").asString();
     }
 
     private static boolean isError(String responseCode) {
@@ -340,7 +342,7 @@ class OpenApiErrorResponseDocumentationIntegrationTest {
 
     private static Set<String> fieldNames(JsonNode node) {
         Set<String> names = new TreeSet<>();
-        node.fieldNames().forEachRemaining(names::add);
+        node.propertyNames().forEach(names::add);
         return names;
     }
 }

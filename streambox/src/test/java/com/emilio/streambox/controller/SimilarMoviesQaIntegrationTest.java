@@ -41,8 +41,9 @@ import com.emilio.streambox.repository.MovieRepository;
 import com.emilio.streambox.repository.SeriesRepository;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Revisión independiente (QA) de {@code GET /api/movies/{id}/similar}: los
@@ -120,7 +121,7 @@ class SimilarMoviesQaIntegrationTest {
         JsonNode similar = errorBody(get("/api/movies/" + id + "/similar"), 404);
         JsonNode detail = errorBody(get("/api/movies/" + id), 404);
 
-        assertEquals("RESOURCE_NOT_FOUND", similar.get("code").asText());
+        assertEquals("RESOURCE_NOT_FOUND", similar.get("code").asString());
         assertSameError(detail, similar);
     }
 
@@ -134,7 +135,7 @@ class SimilarMoviesQaIntegrationTest {
         JsonNode similar = errorBody(get("/api/movies/" + id + "/similar"), 400);
         JsonNode detail = errorBody(get("/api/movies/" + id), 400);
 
-        assertEquals("VALIDATION_ERROR", similar.get("code").asText());
+        assertEquals("VALIDATION_ERROR", similar.get("code").asString());
         assertSameError(detail, similar);
         assertEquals(detail.get("validationErrors"), similar.get("validationErrors"));
     }
@@ -193,7 +194,7 @@ class SimilarMoviesQaIntegrationTest {
         if (status == 200) {
             assertTrue(objectMapper.readTree(body).size() <= 24, "más de 24 películas: " + body);
         } else {
-            assertEquals("VALIDATION_ERROR", objectMapper.readTree(body).get("code").asText());
+            assertEquals("VALIDATION_ERROR", objectMapper.readTree(body).get("code").asString());
         }
     }
 

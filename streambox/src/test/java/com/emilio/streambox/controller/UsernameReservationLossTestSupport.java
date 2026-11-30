@@ -22,9 +22,10 @@ import com.emilio.streambox.entity.Role;
 import com.emilio.streambox.entity.User;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.servlet.http.Cookie;
+
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Base de los tests de la incidencia <b>NV-2</b> (auditoría de seguridad

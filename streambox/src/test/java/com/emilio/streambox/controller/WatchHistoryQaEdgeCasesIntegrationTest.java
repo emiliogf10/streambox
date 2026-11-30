@@ -45,8 +45,9 @@ import com.emilio.streambox.repository.MovieRepository;
 import com.emilio.streambox.repository.SeriesRepository;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Revisión independiente (QA) del <b>historial de visionado</b>
@@ -398,7 +399,7 @@ class WatchHistoryQaEdgeCasesIntegrationTest {
     }
 
     private static List<String> keys(JsonNode history) {
-        return history.valueStream().map(node -> node.get("type").asText() + ":" + node.get("id").asLong()).toList();
+        return history.valueStream().map(node -> node.get("type").asString() + ":" + node.get("id").asLong()).toList();
     }
 
     private String bearer(User user) {

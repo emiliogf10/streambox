@@ -40,10 +40,11 @@ import com.emilio.streambox.entity.Role;
 import com.emilio.streambox.entity.User;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.service.AccountTokens;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import io.jsonwebtoken.Jwts;
 import jakarta.servlet.http.Cookie;
+
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Revocación inmediata de los JWT de acceso (BAJA-3 del plan): claim

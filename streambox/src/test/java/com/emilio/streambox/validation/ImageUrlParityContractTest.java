@@ -22,13 +22,14 @@ import org.junit.jupiter.params.provider.MethodSource;
 import com.emilio.streambox.dto.EpisodeRequest;
 import com.emilio.streambox.dto.MovieRequest;
 import com.emilio.streambox.dto.SeriesRequest;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Paridad cliente/servidor de las URL de imagen con la regla de la portada
@@ -108,8 +109,8 @@ class ImageUrlParityContractTest {
         JsonNode root = new ObjectMapper().readTree(Files.readString(CONTRACT));
         List<ContractCase> cases = new ArrayList<>();
         for (JsonNode item : root.get("casos")) {
-            cases.add(new ContractCase(item.get("nota").asText(), item.get("url").asText(),
-                    item.get("esperado").asText()));
+            cases.add(new ContractCase(item.get("nota").asString(), item.get("url").asString(),
+                    item.get("esperado").asString()));
         }
         return cases;
     }

@@ -32,7 +32,8 @@ import com.emilio.streambox.entity.Movie;
 import com.emilio.streambox.entity.Role;
 import com.emilio.streambox.entity.Series;
 import com.emilio.streambox.entity.User;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * El NUL ({@code U+0000}) en los textos del catálogo y en {@code by-title},

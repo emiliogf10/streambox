@@ -52,6 +52,8 @@ import io.jsonwebtoken.security.SignatureException;
 import io.jsonwebtoken.security.WeakKeyException;
 import jakarta.servlet.http.Cookie;
 
+import tools.jackson.databind.json.JsonMapper;
+
 /**
  * Tests unitarios de {@link JwtAuthenticationFilter}: qué excepciones se
  * tratan como «token no válido» (petición anónima) y cuáles se dejan subir para
@@ -407,7 +409,7 @@ class JwtAuthenticationFilterTest {
     // ------------------------------------------------------------------
 
     private JwtAuthenticationFilter filter(JwtService service) {
-        return new JwtAuthenticationFilter(service, userRepository, new SecurityErrorResponseWriter(),
+        return new JwtAuthenticationFilter(service, userRepository, new SecurityErrorResponseWriter(new JsonMapper()),
                 PathPatternRequestMatcher.withDefaults());
     }
 

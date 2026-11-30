@@ -33,9 +33,10 @@ import com.emilio.streambox.entity.User;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.refresh.RefreshTokenService;
 import com.emilio.streambox.service.AccountTokens;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.servlet.http.Cookie;
+
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Fija las <b>decisiones</b> del lote de {@code token_version} sobre cuándo

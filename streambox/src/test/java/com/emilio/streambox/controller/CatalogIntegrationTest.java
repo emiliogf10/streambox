@@ -40,11 +40,12 @@ import com.emilio.streambox.repository.MovieRepository;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
 import com.emilio.streambox.service.MovieService;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import jakarta.persistence.EntityManagerFactory;
+
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Tests del catálogo con datos confirmados de verdad (sin {@code @Transactional}):
@@ -71,9 +72,14 @@ class CatalogIntegrationTest {
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private EntityManagerFactory entityManagerFactory;
 
-    private final ObjectMapper objectMapper = new ObjectMapper()
-            .registerModule(new JavaTimeModule())
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+    /**
+     * Jackson 3 ya serializa {@code java.time} en ISO-8601 sin módulos; se activa
+     * {@code FAIL_ON_UNKNOWN_PROPERTIES} (desactivado por defecto en Jackson 3) para
+     * que leer la respuesta en su DTO siga fallando si la API envía un campo que el DTO no tiene.
+     */
+    private final ObjectMapper objectMapper = JsonMapper.builder()
+            .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .build();
 
     private String userToken;
     private String adminToken;

@@ -14,8 +14,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * El OpenAPI documenta la búsqueda tolerante a erratas: el campo
@@ -41,8 +41,8 @@ class OpenApiTitleSearchDocumentationIntegrationTest {
         for (String schema : List.of("MoviePageResponse", "SeriesPageResponse")) {
             JsonNode field = schemas.path(schema).path("properties").path("approximate");
 
-            assertEquals("boolean", field.path("type").asText(), schema);
-            assertTrue(field.path("description").asText().contains("parecido"), schema);
+            assertEquals("boolean", field.path("type").asString(), schema);
+            assertTrue(field.path("description").asString().contains("parecido"), schema);
             assertTrue(schemas.path(schema).path("required").toString().contains("\"approximate\""), schema);
         }
     }
@@ -55,8 +55,8 @@ class OpenApiTitleSearchDocumentationIntegrationTest {
         for (String path : List.of("/api/movies/search", "/api/series/search", "/api/admin/series")) {
             String description = "";
             for (JsonNode parameter : paths.path(path).path("get").path("parameters")) {
-                if ("title".equals(parameter.path("name").asText())) {
-                    description = parameter.path("description").asText();
+                if ("title".equals(parameter.path("name").asString())) {
+                    description = parameter.path("description").asString();
                 }
             }
 
@@ -79,16 +79,16 @@ class OpenApiTitleSearchDocumentationIntegrationTest {
         for (String path : List.of("/api/movies/search", "/api/series/search", "/api/admin/series")) {
             JsonNode schema = null;
             for (JsonNode parameter : paths.path(path).path("get").path("parameters")) {
-                if ("title".equals(parameter.path("name").asText())) {
+                if ("title".equals(parameter.path("name").asString())) {
                     schema = parameter.path("schema");
                 }
             }
             String badRequest = paths.path(path).path("get").path("responses").path("400")
-                    .path("description").asText();
+                    .path("description").asString();
 
             assertTrue(schema != null, path);
             assertEquals(150, schema.path("maxLength").asInt(), path + ": " + schema);
-            assertTrue(schema.path("pattern").asText().contains("\\p{Cc}"), path + ": " + schema);
+            assertTrue(schema.path("pattern").asString().contains("\\p{Cc}"), path + ": " + schema);
             assertTrue(badRequest.contains("150 caracteres") && badRequest.contains("caracteres de control"),
                     path + ": " + badRequest);
         }

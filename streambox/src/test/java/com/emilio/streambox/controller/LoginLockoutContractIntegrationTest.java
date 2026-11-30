@@ -43,9 +43,10 @@ import org.springframework.test.web.servlet.ResultActions;
 import com.emilio.streambox.entity.Role;
 import com.emilio.streambox.entity.User;
 import com.emilio.streambox.repository.UserRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Contrato completo del bloqueo de cuentas con los valores de producción (5
@@ -266,13 +267,13 @@ class LoginLockoutContractIntegrationTest {
             for (MockHttpServletResponse response : responses) {
                 JsonNode body = json(response);
                 if (response.getStatus() == 401) {
-                    assertEquals("INVALID_CREDENTIALS", body.path("code").asText());
+                    assertEquals("INVALID_CREDENTIALS", body.path("code").asString());
                     int value = body.path("remainingAttempts").asInt();
                     assertTrue(value >= 1, () -> "401 con remainingAttempts " + value + " para " + email);
                     remaining.add(value);
                 } else {
                     assertEquals(429, response.getStatus(), () -> "Estado inesperado para " + email + ": " + body);
-                    assertEquals("ACCOUNT_LOCKED", body.path("code").asText());
+                    assertEquals("ACCOUNT_LOCKED", body.path("code").asString());
                     assertTrue(response.getHeader("Retry-After") != null);
                     locked++;
                 }

@@ -36,9 +36,10 @@ import com.emilio.streambox.entity.User;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.support.TestAccounts;
 import com.emilio.streambox.security.JwtService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.servlet.http.Cookie;
+
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Tests de los límites contra fuerza bruta: límite por IP en login y registro

@@ -33,8 +33,9 @@ import com.emilio.streambox.entity.Role;
 import com.emilio.streambox.entity.User;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Campos opcionales de {@code ErrorResponse} tras añadir {@code remainingAttempts}
@@ -47,9 +48,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * {@code remainingAttempts} no debe aparecer <i>ni siquiera como null</i>
  * (el frontend comprueba si la clave está). Por eso aquí se lee el JSON y se
  * pregunta si la clave existe. Se revisan las dos vías por las que salen los
- * errores: {@code GlobalExceptionHandler} (Spring MVC, Jackson 3) y
- * {@code SecurityErrorResponseWriter} (filtros de seguridad, su propio
- * {@code ObjectMapper} de Jackson 2), porque cada una serializa por su cuenta.
+ * errores: {@code GlobalExceptionHandler} (Spring MVC) y
+ * {@code SecurityErrorResponseWriter} (filtros de seguridad), porque cada una
+ * serializa por su cuenta (hoy las dos con el mismo {@code JsonMapper} de
+ * Jackson 3; antes el de los filtros era de Jackson 2).
  * </p>
  *
  * <p>
@@ -147,13 +149,13 @@ class LoginErrorFieldsIntegrationTest {
             assertTrue(body.hasNonNull("code") && body.hasNonNull("message") && body.hasNonNull("path")
                     && body.hasNonNull("status"), () -> label + " no tiene el formato ErrorResponse: " + body);
 
-            boolean isValidation = "VALIDATION_ERROR".equals(body.path("code").asText());
+            boolean isValidation = "VALIDATION_ERROR".equals(body.path("code").asString());
             assertEquals(isValidation, body.has("validationErrors"),
                     () -> label + ": validationErrors solo en errores de validación: " + body);
         }
 
-        assertEquals("RATE_LIMIT_EXCEEDED", json(errors.get("429 límite por IP")).path("code").asText());
-        assertEquals("ACCOUNT_LOCKED", json(errors.get("429 cuenta bloqueada")).path("code").asText());
+        assertEquals("RATE_LIMIT_EXCEEDED", json(errors.get("429 límite por IP")).path("code").asString());
+        assertEquals("ACCOUNT_LOCKED", json(errors.get("429 cuenta bloqueada")).path("code").asString());
     }
 
     /** En el 401 del login la clave sí está, es un entero y vale al menos 1. */
@@ -163,7 +165,7 @@ class LoginErrorFieldsIntegrationTest {
 
         JsonNode body = json(login("qafields2@test.com", "mal", nextIp()).andReturn().getResponse());
 
-        assertEquals("INVALID_CREDENTIALS", body.path("code").asText());
+        assertEquals("INVALID_CREDENTIALS", body.path("code").asString());
         assertTrue(body.path("remainingAttempts").isInt(), body::toString);
         assertEquals(2, body.path("remainingAttempts").asInt());
         assertFalse(body.has("validationErrors"));

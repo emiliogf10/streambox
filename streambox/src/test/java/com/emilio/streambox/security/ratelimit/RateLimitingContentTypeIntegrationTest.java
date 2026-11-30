@@ -44,7 +44,8 @@ import com.emilio.streambox.dto.ResendVerificationRequest;
 import com.emilio.streambox.entity.Role;
 import com.emilio.streambox.entity.User;
 import com.emilio.streambox.repository.UserRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Regresión de la pista NV-A (auditoría 2): las peticiones de login y registro

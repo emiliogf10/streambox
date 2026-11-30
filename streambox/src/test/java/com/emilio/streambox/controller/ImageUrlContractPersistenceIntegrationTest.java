@@ -39,8 +39,9 @@ import com.emilio.streambox.repository.MovieRepository;
 import com.emilio.streambox.repository.SeriesRepository;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Revisión de QA de la V16: <b>nada que la API acepte puede acabar en un 500
@@ -126,9 +127,9 @@ class ImageUrlContractPersistenceIntegrationTest {
         JsonNode root = new ObjectMapper().readTree(Files.readString(CONTRACT));
         List<Arguments> arguments = new ArrayList<>();
         for (JsonNode item : root.get("casos")) {
-            boolean isValid = item.get("esperado").asText().equals("valida");
+            boolean isValid = item.get("esperado").asString().equals("valida");
             if (isValid == valid) {
-                arguments.add(Arguments.of(item.get("nota").asText(), item.get("url").asText()));
+                arguments.add(Arguments.of(item.get("nota").asString(), item.get("url").asString()));
             }
         }
         assertTrue(arguments.size() >= 5, "El contrato debería tener casos de esta clase");
@@ -153,20 +154,20 @@ class ImageUrlContractPersistenceIntegrationTest {
         int n = SEQUENCE.incrementAndGet();
 
         JsonNode movie = created(MOVIES, movieBody("Película " + n, url, url));
-        assertEquals(url, movie.get("imageUrl").asText(), nota);
-        assertEquals(url, movie.get("backdropUrl").asText(), nota);
+        assertEquals(url, movie.get("imageUrl").asString(), nota);
+        assertEquals(url, movie.get("backdropUrl").asString(), nota);
         assertEquals(url, jdbc.queryForObject("SELECT backdrop_url FROM movies WHERE id = ?", String.class,
                 movie.get("id").asLong()));
         assertEquals(url, jdbc.queryForObject("SELECT image_url FROM movies WHERE id = ?", String.class,
                 movie.get("id").asLong()));
 
         JsonNode series = created(SERIES, seriesBody("Serie " + n, url, url));
-        assertEquals(url, series.get("backdropUrl").asText(), nota);
+        assertEquals(url, series.get("backdropUrl").asString(), nota);
         assertEquals(url, jdbc.queryForObject("SELECT backdrop_url FROM series WHERE id = ?", String.class,
                 series.get("id").asLong()));
 
         JsonNode episode = created(SERIES + "/" + series.get("id").asLong() + "/episodes", episodeBody(url));
-        assertEquals(url, episode.get("imageUrl").asText(), nota);
+        assertEquals(url, episode.get("imageUrl").asString(), nota);
         assertEquals(url, jdbc.queryForObject("SELECT image_url FROM episodes WHERE id = ?", String.class,
                 episode.get("id").asLong()));
     }
@@ -223,7 +224,7 @@ class ImageUrlContractPersistenceIntegrationTest {
         String content = result.getResponse().getContentAsString();
         assertEquals(400, result.getResponse().getStatus(), nota + ": " + url + " → " + content);
         JsonNode json = objectMapper.readTree(content);
-        assertEquals("VALIDATION_ERROR", json.get("code").asText(), nota);
+        assertEquals("VALIDATION_ERROR", json.get("code").asString(), nota);
         assertTrue(json.get("validationErrors").has(field), nota + ": " + content);
     }
 

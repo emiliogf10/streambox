@@ -18,8 +18,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * La seguridad documentada en el OpenAPI ({@code /v3/api-docs}) coincide con
@@ -63,17 +63,17 @@ class OpenApiSecurityDocumentationIntegrationTest {
         JsonNode schemes = apiDocs().at("/components/securitySchemes");
 
         JsonNode cookie = schemes.path("cookieAuth");
-        assertEquals("apiKey", cookie.path("type").asText(), cookie::toString);
-        assertEquals("cookie", cookie.path("in").asText());
-        assertEquals("streambox_token", cookie.path("name").asText());
-        String description = cookie.path("description").asText();
+        assertEquals("apiKey", cookie.path("type").asString(), cookie::toString);
+        assertEquals("cookie", cookie.path("in").asString());
+        assertEquals("streambox_token", cookie.path("name").asString());
+        String description = cookie.path("description").asString();
         assertTrue(description.contains("X-Requested-With: StreamBox"), description);
         assertTrue(description.contains("CSRF_REJECTED"), description);
 
         JsonNode bearer = schemes.path("bearerAuth");
-        assertEquals("http", bearer.path("type").asText(), bearer::toString);
-        assertEquals("bearer", bearer.path("scheme").asText());
-        assertEquals("JWT", bearer.path("bearerFormat").asText());
+        assertEquals("http", bearer.path("type").asString(), bearer::toString);
+        assertEquals("bearer", bearer.path("scheme").asString());
+        assertEquals("JWT", bearer.path("bearerFormat").asString());
     }
 
     /**
@@ -117,7 +117,7 @@ class OpenApiSecurityDocumentationIntegrationTest {
                 continue;
             }
             JsonNode forbidden = operation.node().at("/responses/403");
-            String description = forbidden.path("description").asText();
+            String description = forbidden.path("description").asString();
 
             if (SAFE_METHODS.contains(operation.method())) {
                 if (description.contains("CSRF_REJECTED")) {
@@ -130,7 +130,7 @@ class OpenApiSecurityDocumentationIntegrationTest {
                 problems.add(operation + ": falta el 403 CSRF_REJECTED (" + description + ")");
             } else if (description.indexOf("CSRF_REJECTED") != description.lastIndexOf("CSRF_REJECTED")) {
                 problems.add(operation + ": el caso CSRF está repetido (" + description + ")");
-            } else if (!ERROR_REF.equals(forbidden.at("/content/application~1json/schema/$ref").asText())) {
+            } else if (!ERROR_REF.equals(forbidden.at("/content/application~1json/schema/$ref").asString())) {
                 problems.add(operation + ": el 403 debe documentar ErrorResponse");
             }
         }
@@ -142,7 +142,7 @@ class OpenApiSecurityDocumentationIntegrationTest {
     /** Un 403 que ya existía (falta de permisos de ADMIN) conserva su descripción original. */
     @Test
     void el403DeAdminConservaSuTextoYAnadeElCasoCsrf() throws Exception {
-        String description = apiDocs().at("/paths/~1api~1movies/post/responses/403/description").asText();
+        String description = apiDocs().at("/paths/~1api~1movies/post/responses/403/description").asString();
 
         assertTrue(description.startsWith("El usuario no tiene permisos de administrador"), description);
         assertTrue(description.contains("También 403 con código CSRF_REJECTED"), description);
@@ -153,11 +153,11 @@ class OpenApiSecurityDocumentationIntegrationTest {
     void unEndpointDeUsuarioSin403RecibeElDeCsrf() throws Exception {
         JsonNode responses = apiDocs().at("/paths/~1api~1users~1me~1favorites~1{movieId}/post/responses");
 
-        assertTrue(responses.path("403").path("description").asText().startsWith("Código CSRF_REJECTED"),
+        assertTrue(responses.path("403").path("description").asString().startsWith("Código CSRF_REJECTED"),
                 responses::toString);
         // Queda en su sitio (401, 403, 404), no al final del documento.
         List<String> codes = new ArrayList<>();
-        responses.fieldNames().forEachRemaining(codes::add);
+        responses.propertyNames().forEach(codes::add);
         assertEquals(List.of("204", "401", "403", "404", "409"), codes);
     }
 
@@ -176,9 +176,9 @@ class OpenApiSecurityDocumentationIntegrationTest {
 
             assertFalse(operation.isMissingNode(), where);
             assertTrue(operation.path("security").isMissingNode(), () -> where + " no debe declarar seguridad");
-            assertFalse(operation.at("/responses/403/description").asText()
+            assertFalse(operation.at("/responses/403/description").asString()
                     .contains(CookieAuthOperationCustomizer.CSRF_APPENDIX), where);
-            assertFalse(operation.at("/responses/403/description").asText()
+            assertFalse(operation.at("/responses/403/description").asString()
                     .contains(CookieAuthOperationCustomizer.CSRF_DESCRIPTION), where);
         }
         // Ni el login ni el registro tienen 403: la cuenta pendiente de

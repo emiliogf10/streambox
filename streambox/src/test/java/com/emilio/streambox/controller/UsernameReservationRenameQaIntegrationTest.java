@@ -41,9 +41,10 @@ import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.repository.UsernameReservationRepository;
 import com.emilio.streambox.security.JwtService;
 import com.emilio.streambox.support.AdjustableClock;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.servlet.http.Cookie;
+
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Revisión de QA del lote NV-2 (2026-11-13): <b>la cuenta pendiente nueva

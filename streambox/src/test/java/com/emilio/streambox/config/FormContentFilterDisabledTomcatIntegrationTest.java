@@ -19,8 +19,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.web.filter.FormContentFilter;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * La aplicación no lee cuerpos {@code application/x-www-form-urlencoded} de
@@ -96,7 +96,7 @@ class FormContentFilterDisabledTomcatIntegrationTest {
                 "un 500 INTERNAL_ERROR indica que el cuerpo se ha leído (y fallado al decodificarse) "
                         + "antes de la seguridad: " + response.body());
         JsonNode body = objectMapper.readTree(response.body());
-        assertEquals(path, body.path("path").asText(),
+        assertEquals(path, body.path("path").asString(),
                 "el 401 debe ser el de la petición original, con la ruta pedida: " + response.body());
     }
 }

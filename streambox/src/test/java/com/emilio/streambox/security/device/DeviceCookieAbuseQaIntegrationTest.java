@@ -55,11 +55,12 @@ import com.emilio.streambox.entity.User;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.AuthCookieService;
 import com.emilio.streambox.support.AdjustableClock;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import jakarta.servlet.http.Cookie;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Revisión independiente (QA) de la cookie de dispositivo
@@ -526,8 +527,8 @@ class DeviceCookieAbuseQaIntegrationTest {
                 remaining.add(body.get("remainingAttempts").asInt());
             } else {
                 assertEquals(429, response.getStatus(), body.toString());
-                assertEquals("ACCOUNT_LOCKED", body.get("code").asText());
-                if (body.get("message").asText().startsWith(EXHAUSTED_PREFIX)) {
+                assertEquals("ACCOUNT_LOCKED", body.get("code").asString());
+                if (body.get("message").asString().startsWith(EXHAUSTED_PREFIX)) {
                     exhausted++;
                 } else {
                     alreadyLocked++;

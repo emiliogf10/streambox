@@ -34,11 +34,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.emilio.streambox.entity.User;
 import com.emilio.streambox.repository.UserRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Con un token <b>válido</b>, un fallo de infraestructura al cargar el usuario
@@ -225,11 +226,11 @@ class JwtUserLookupFailureTomcatIntegrationTest {
         assertTrue(contentType.startsWith("application/json"), "el error debe ir en JSON: " + contentType);
         JsonNode body = objectMapper.readTree(response.body());
         assertEquals(500, body.path("status").asInt(), response.body());
-        assertEquals("INTERNAL_ERROR", body.path("code").asText(), response.body());
-        assertEquals(INTERNAL_ERROR_MESSAGE, body.path("message").asText(), response.body());
-        assertEquals(path, body.path("path").asText(), response.body());
+        assertEquals("INTERNAL_ERROR", body.path("code").asString(), response.body());
+        assertEquals(INTERNAL_ERROR_MESSAGE, body.path("message").asString(), response.body());
+        assertEquals(path, body.path("path").asString(), response.body());
         Set<String> fields = new TreeSet<>();
-        body.fieldNames().forEachRemaining(fields::add);
+        body.propertyNames().forEach(fields::add);
         assertEquals(Set.of("timestamp", "status", "error", "code", "message", "path"), fields,
                 response.body());
         assertFalse(response.body().contains(DB_ERROR_MESSAGE), "no debe filtrar el mensaje: " + response.body());
@@ -240,8 +241,8 @@ class JwtUserLookupFailureTomcatIntegrationTest {
     private void assertUnauthorized(HttpResponse<String> response) throws Exception {
         assertEquals(401, response.statusCode(), "cuerpo: " + response.body());
         JsonNode body = objectMapper.readTree(response.body());
-        assertEquals("INVALID_CREDENTIALS", body.path("code").asText(), response.body());
-        assertEquals(PROTECTED, body.path("path").asText(), response.body());
+        assertEquals("INVALID_CREDENTIALS", body.path("code").asString(), response.body());
+        assertEquals(PROTECTED, body.path("path").asString(), response.body());
     }
 
     private HttpRequest.Builder request(String path) {

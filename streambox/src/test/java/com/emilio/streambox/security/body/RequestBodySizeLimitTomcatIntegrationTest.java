@@ -49,11 +49,12 @@ import com.emilio.streambox.security.JwtAuthenticationFilter;
 import com.emilio.streambox.security.JwtService;
 import com.emilio.streambox.security.ratelimit.RateLimitingFilter;
 import com.emilio.streambox.service.AuthenticationService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.HttpServletRequest;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Tope del cuerpo de las peticiones (BAJA-2): 413 {@code PAYLOAD_TOO_LARGE}
@@ -293,8 +294,8 @@ class RequestBodySizeLimitTomcatIntegrationTest {
         assertEquals(400, response.statusCode(), "cuerpo: " + response.body());
         assertTrue(response.headers().firstValue("Content-Type").orElse("").startsWith("application/json"));
         JsonNode body = objectMapper.readTree(response.body());
-        assertEquals("MALFORMED_REQUEST", body.path("code").asText(), response.body());
-        assertEquals(LOGIN, body.path("path").asText(), response.body());
+        assertEquals("MALFORMED_REQUEST", body.path("code").asString(), response.body());
+        assertEquals(LOGIN, body.path("path").asString(), response.body());
         assertNoErrorLogged(output, logStart);
         verify(authenticationService, never()).login(any(), any(), any(), any(), any());
     }
@@ -309,7 +310,7 @@ class RequestBodySizeLimitTomcatIntegrationTest {
         HttpResponse<String> response = send(form(LOGIN, "email=nadie%40limite-cuerpo.test&password=abc", chunked));
 
         assertEquals(415, response.statusCode(), "cuerpo: " + response.body());
-        assertEquals("UNSUPPORTED_MEDIA_TYPE", objectMapper.readTree(response.body()).path("code").asText());
+        assertEquals("UNSUPPORTED_MEDIA_TYPE", objectMapper.readTree(response.body()).path("code").asString());
     }
 
     // ------------------------------------------------------------------
@@ -373,9 +374,9 @@ class RequestBodySizeLimitTomcatIntegrationTest {
         assertTrue(contentType.startsWith("application/json"), "el 413 debe ir en JSON: " + contentType);
         JsonNode body = objectMapper.readTree(response.body());
         assertEquals(413, body.path("status").asInt(), response.body());
-        assertEquals("PAYLOAD_TOO_LARGE", body.path("code").asText(), response.body());
-        assertEquals(RequestBodySizeLimitFilter.MESSAGE, body.path("message").asText(), response.body());
-        assertEquals(path, body.path("path").asText(), response.body());
+        assertEquals("PAYLOAD_TOO_LARGE", body.path("code").asString(), response.body());
+        assertEquals(RequestBodySizeLimitFilter.MESSAGE, body.path("message").asString(), response.body());
+        assertEquals(path, body.path("path").asString(), response.body());
         assertEquals(List.of("nosniff"), response.headers().allValues("X-Content-Type-Options"));
         assertEquals(List.of("DENY"), response.headers().allValues("X-Frame-Options"));
         assertTrue(response.headers().firstValue("Cache-Control").orElse("").contains("no-store"),

@@ -24,6 +24,8 @@ import com.emilio.streambox.security.SecurityErrorResponseWriter;
 import jakarta.servlet.ServletInputStream;
 import jakarta.servlet.http.HttpServletRequest;
 
+import tools.jackson.databind.json.JsonMapper;
+
 /**
  * Tests unitarios de {@link RequestBodySizeLimitFilter} y
  * {@link RequestBodyLimitProperties}: el rechazo por {@code Content-Length}, el
@@ -36,7 +38,7 @@ class RequestBodySizeLimitFilterTest {
     private static final int LIMIT = 10;
 
     private final RequestBodySizeLimitFilter filter = new RequestBodySizeLimitFilter(
-            new RequestBodyLimitProperties(DataSize.ofBytes(LIMIT)), new SecurityErrorResponseWriter());
+            new RequestBodyLimitProperties(DataSize.ofBytes(LIMIT)), new SecurityErrorResponseWriter(new JsonMapper()));
 
     /** Con {@code Content-Length} mayor que el límite: 413 aquí y la cadena no sigue. */
     @Test

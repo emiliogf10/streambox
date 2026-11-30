@@ -34,10 +34,11 @@ import com.emilio.streambox.entity.User;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
 import com.emilio.streambox.validation.Avatar;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.persistence.EntityManager;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Tests de integración del icono de perfil (avatar): {@code UserResponse.avatar}
@@ -127,7 +128,7 @@ class UserAvatarIntegrationTest {
             listed |= item.get("id").asLong() == created.getId();
             assertTrue(item.has("avatar"), "cada usuario del listado lleva avatar: " + item);
             String expected = item.get("id").asLong() == user.getId() ? "cat" : null;
-            assertEquals(expected, item.get("avatar").isNull() ? null : item.get("avatar").asText());
+            assertEquals(expected, item.get("avatar").isNull() ? null : item.get("avatar").asString());
         }
         assertTrue(listed, "la cuenta recién registrada sale en el listado");
     }
@@ -321,12 +322,12 @@ class UserAvatarIntegrationTest {
 
         JsonNode requestAvatar = schemas.get("UpdateProfileRequest").get("properties").get("avatar");
         List<String> published = new ArrayList<>();
-        requestAvatar.get("enum").forEach(value -> published.add(value.isNull() ? null : value.asText()));
+        requestAvatar.get("enum").forEach(value -> published.add(value.isNull() ? null : value.asString()));
         List<String> expected = new ArrayList<>(Avatar.keys());
         expected.add(null);
         assertEquals(expected, published);
         assertEquals("[\"string\",\"null\"]", requestAvatar.get("type").toString());
-        assertTrue(requestAvatar.get("description").asText().contains("Elige uno de los avatares disponibles"));
+        assertTrue(requestAvatar.get("description").asString().contains("Elige uno de los avatares disponibles"));
 
         // El tipo Java del campo (JsonNode) no debe colarse en el contrato como un esquema propio.
         assertTrue(!schemas.has("JsonNode"), "OpenAPI no debe documentar la estructura interna de JsonNode");
@@ -337,7 +338,7 @@ class UserAvatarIntegrationTest {
 
         JsonNode responseAvatar = schemas.get("UserResponse").get("properties").get("avatar");
         assertEquals("[\"string\",\"null\"]", responseAvatar.get("type").toString());
-        assertTrue(docs.get("paths").get(ME).get("patch").get("responses").get("400").get("description").asText()
+        assertTrue(docs.get("paths").get(ME).get("patch").get("responses").get("400").get("description").asString()
                 .contains("validationErrors.avatar"));
     }
 

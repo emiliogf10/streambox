@@ -21,8 +21,9 @@ import org.springframework.test.web.servlet.ResultActions;
 import com.emilio.streambox.entity.Role;
 import com.emilio.streambox.entity.User;
 import com.emilio.streambox.validation.Avatar;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Icono de perfil (avatar) a través de la API contra <b>PostgreSQL real</b>.

@@ -45,10 +45,12 @@ import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
 import com.emilio.streambox.service.LikeService;
 import com.emilio.streambox.service.RecommendationService;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import jakarta.persistence.EntityManagerFactory;
+
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Tests de punta a punta de {@code GET /api/users/me/recommendations} («Recomendadas
@@ -89,7 +91,14 @@ class RecommendationsIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private EntityManagerFactory entityManagerFactory;
 
-    private final ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
+    /**
+     * Jackson 3 ya serializa {@code java.time} en ISO-8601 sin módulos; se activa
+     * {@code FAIL_ON_UNKNOWN_PROPERTIES} (desactivado por defecto en Jackson 3) para
+     * que leer la respuesta en su DTO siga fallando si la API envía un campo que el DTO no tiene.
+     */
+    private final ObjectMapper objectMapper = JsonMapper.builder()
+            .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .build();
 
     private User alice;
     private String aliceToken;

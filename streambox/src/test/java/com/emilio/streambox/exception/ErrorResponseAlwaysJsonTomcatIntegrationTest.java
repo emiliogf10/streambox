@@ -23,8 +23,9 @@ import com.emilio.streambox.entity.Role;
 import com.emilio.streambox.entity.User;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Los errores de {@link GlobalExceptionHandler} salen siempre en JSON y con su
@@ -192,9 +193,9 @@ class ErrorResponseAlwaysJsonTomcatIntegrationTest {
         String contentType = response.headers().firstValue("Content-Type").orElse("");
         assertTrue(contentType.startsWith("application/json"), "el error debe ir en JSON: " + contentType);
         JsonNode body = objectMapper.readTree(response.body());
-        assertEquals(code, body.path("code").asText(), response.body());
+        assertEquals(code, body.path("code").asString(), response.body());
         assertEquals(status, body.path("status").asInt(), response.body());
-        assertEquals(path, body.path("path").asText(), response.body());
+        assertEquals(path, body.path("path").asString(), response.body());
         return body;
     }
 }

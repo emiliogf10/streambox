@@ -58,10 +58,11 @@ import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.password.PasswordPolicy;
 import com.emilio.streambox.security.ratelimit.LoginAttemptService;
 import com.emilio.streambox.support.AdjustableClock;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import jakarta.servlet.http.Cookie;
+
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * «He olvidado mi contraseña» de punta a punta: pedir el enlace

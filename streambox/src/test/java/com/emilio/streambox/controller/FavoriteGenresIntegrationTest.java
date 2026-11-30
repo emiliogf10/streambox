@@ -56,10 +56,11 @@ import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
 import com.emilio.streambox.service.FavoriteGenreService;
 import com.emilio.streambox.support.TestAccounts;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.persistence.EntityManagerFactory;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Tests de punta a punta de los géneros favoritos («Tus gustos»):
@@ -606,23 +607,23 @@ class FavoriteGenresIntegrationTest {
         JsonNode paths = docs.get("paths");
         JsonNode schemas = docs.get("components").get("schemas");
 
-        assertEquals("getFavoriteGenres", paths.get(GENRES).get("get").get("operationId").asText());
-        assertEquals("replaceFavoriteGenres", paths.get(GENRES).get("put").get("operationId").asText());
-        assertEquals("getFavoriteGenreOptions", paths.get(OPTIONS).get("get").get("operationId").asText());
-        assertTrue(paths.get(GENRES).get("put").get("responses").get("400").get("description").asText()
+        assertEquals("getFavoriteGenres", paths.get(GENRES).get("get").get("operationId").asString());
+        assertEquals("replaceFavoriteGenres", paths.get(GENRES).get("put").get("operationId").asString());
+        assertEquals("getFavoriteGenreOptions", paths.get(OPTIONS).get("get").get("operationId").asString());
+        assertTrue(paths.get(GENRES).get("put").get("responses").get("400").get("description").asString()
                 .contains("validationErrors.genreIds"));
 
         assertEquals("#/components/schemas/CurrentUserResponse", paths.get(ME).get("get").get("responses")
-                .get("200").get("content").get("*/*").get("schema").get("$ref").asText());
+                .get("200").get("content").get("*/*").get("schema").get("$ref").asString());
         assertEquals("#/components/schemas/CurrentUserResponse", paths.get(ME).get("patch").get("responses")
-                .get("200").get("content").get("*/*").get("schema").get("$ref").asText());
+                .get("200").get("content").get("*/*").get("schema").get("$ref").asString());
         assertTrue(schemas.get("CurrentUserResponse").get("properties").has("genresOnboardingPending"));
         assertFalse(schemas.get("UserResponse").get("properties").has("genresOnboardingPending"));
 
         JsonNode recommendations = schemas.get("RecommendationsResponse").get("properties");
         assertFalse(recommendations.has("basedOnLikes"));
         List<String> basis = new ArrayList<>();
-        recommendations.get("basis").get("enum").forEach(value -> basis.add(value.asText()));
+        recommendations.get("basis").get("enum").forEach(value -> basis.add(value.asString()));
         assertEquals(List.of("NONE", "GENRES", "LIKES", "GENRES_AND_LIKES"), basis);
     }
 

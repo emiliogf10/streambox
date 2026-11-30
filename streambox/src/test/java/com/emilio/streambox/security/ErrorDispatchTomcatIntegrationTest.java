@@ -32,8 +32,6 @@ import org.springframework.test.context.ActiveProfiles;
 import com.emilio.streambox.entity.Role;
 import com.emilio.streambox.entity.User;
 import com.emilio.streambox.repository.UserRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
@@ -41,6 +39,9 @@ import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * El despacho de error de Tomcat ({@code DispatcherType.ERROR}, el reenvío a
@@ -266,9 +267,9 @@ class ErrorDispatchTomcatIntegrationTest {
         assertJsonContentType(response);
         JsonNode body = objectMapper.readTree(response.body());
         assertEquals(status, body.path("status").asInt(), response.body());
-        assertEquals(code, body.path("code").asText(), response.body());
-        assertEquals(path, body.path("path").asText(), response.body());
-        assertFalse(body.path("message").asText().isBlank(), response.body());
+        assertEquals(code, body.path("code").asString(), response.body());
+        assertEquals(path, body.path("path").asString(), response.body());
+        assertFalse(body.path("message").asString().isBlank(), response.body());
         assertNoInternalDetails(response);
     }
 
@@ -283,7 +284,7 @@ class ErrorDispatchTomcatIntegrationTest {
 
         assertEquals(401, response.statusCode(), "cuerpo: " + response.body());
         JsonNode body = objectMapper.readTree(response.body());
-        assertEquals("INVALID_CREDENTIALS", body.path("code").asText(), response.body());
+        assertEquals("INVALID_CREDENTIALS", body.path("code").asString(), response.body());
     }
 
     /**
@@ -300,8 +301,8 @@ class ErrorDispatchTomcatIntegrationTest {
         assertEquals(404, response.statusCode(), "cuerpo: " + response.body());
         assertJsonContentType(response);
         JsonNode body = objectMapper.readTree(response.body());
-        assertEquals("RESOURCE_NOT_FOUND", body.path("code").asText(), response.body());
-        assertEquals("/error", body.path("path").asText(), response.body());
+        assertEquals("RESOURCE_NOT_FOUND", body.path("code").asString(), response.body());
+        assertEquals("/error", body.path("path").asString(), response.body());
     }
 
     /**
@@ -314,8 +315,8 @@ class ErrorDispatchTomcatIntegrationTest {
 
         assertEquals(401, response.statusCode(), "cuerpo: " + response.body());
         JsonNode body = objectMapper.readTree(response.body());
-        assertEquals("INVALID_CREDENTIALS", body.path("code").asText(), response.body());
-        assertEquals(BOOM_PATH, body.path("path").asText(), response.body());
+        assertEquals("INVALID_CREDENTIALS", body.path("code").asString(), response.body());
+        assertEquals(BOOM_PATH, body.path("path").asString(), response.body());
     }
 
     /**
@@ -340,8 +341,8 @@ class ErrorDispatchTomcatIntegrationTest {
         assertEquals(405, response.statusCode(), "cuerpo: " + response.body());
         assertJsonContentType(response);
         JsonNode body = objectMapper.readTree(response.body());
-        assertEquals("METHOD_NOT_ALLOWED", body.path("code").asText(), response.body());
-        assertEquals(path, body.path("path").asText(), response.body());
+        assertEquals("METHOD_NOT_ALLOWED", body.path("code").asString(), response.body());
+        assertEquals(path, body.path("path").asString(), response.body());
     }
 
     /** El controlador de errores no es un endpoint de la API: no sale en el OpenAPI. */
@@ -367,15 +368,15 @@ class ErrorDispatchTomcatIntegrationTest {
         assertJsonContentType(response);
         JsonNode body = objectMapper.readTree(response.body());
         assertEquals(500, body.path("status").asInt(), response.body());
-        assertEquals("Internal Server Error", body.path("error").asText(), response.body());
-        assertEquals("INTERNAL_ERROR", body.path("code").asText(), response.body());
-        assertEquals(INTERNAL_ERROR_MESSAGE, body.path("message").asText(), response.body());
-        assertEquals(BOOM_PATH, body.path("path").asText(), response.body());
-        assertFalse(body.path("timestamp").asText().isBlank(), response.body());
+        assertEquals("Internal Server Error", body.path("error").asString(), response.body());
+        assertEquals("INTERNAL_ERROR", body.path("code").asString(), response.body());
+        assertEquals(INTERNAL_ERROR_MESSAGE, body.path("message").asString(), response.body());
+        assertEquals(BOOM_PATH, body.path("path").asString(), response.body());
+        assertFalse(body.path("timestamp").asString().isBlank(), response.body());
         // Exactamente los campos de ErrorResponse (los opcionales se omiten
         // aquí): nada de "trace", "exception", "errors"...
         Set<String> fields = new TreeSet<>();
-        body.fieldNames().forEachRemaining(fields::add);
+        body.propertyNames().forEach(fields::add);
         assertEquals(Set.of("timestamp", "status", "error", "code", "message", "path"), fields,
                 response.body());
         assertNoInternalDetails(response);

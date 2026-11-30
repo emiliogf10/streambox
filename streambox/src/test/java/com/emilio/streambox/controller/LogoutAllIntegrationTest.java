@@ -31,13 +31,14 @@ import com.emilio.streambox.entity.User;
 import com.emilio.streambox.repository.RefreshTokenRepository;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.refresh.RefreshTokenService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import jakarta.servlet.http.Cookie;
+
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * {@code POST /api/auth/logout-all}: revoca todas las sesiones del usuario,

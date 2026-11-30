@@ -45,10 +45,11 @@ import com.emilio.streambox.entity.User;
 import com.emilio.streambox.exception.SessionExpiredException;
 import com.emilio.streambox.repository.RefreshTokenRepository;
 import com.emilio.streambox.repository.UserRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import jakarta.servlet.http.Cookie;
+
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Seguridad de la verificación del correo (V9): login de una cuenta pendiente,
@@ -181,7 +182,7 @@ class EmailVerificationSecurityIntegrationTest {
 
             assertEquals(verifiedBody, pendingBody);
             assertEquals(ghostBody, pendingBody);
-            assertEquals("INVALID_CREDENTIALS", pendingBody.get("code").asText());
+            assertEquals("INVALID_CREDENTIALS", pendingBody.get("code").asString());
         }
     }
 

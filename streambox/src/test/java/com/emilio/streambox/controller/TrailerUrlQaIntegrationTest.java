@@ -41,8 +41,9 @@ import com.emilio.streambox.repository.MovieRepository;
 import com.emilio.streambox.repository.SeriesRepository;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Revisión de QA del tráiler: casos de la API que no cubre
@@ -180,7 +181,7 @@ class TrailerUrlQaIntegrationTest {
         JsonNode root = new ObjectMapper().readTree(Files.readString(CONTRACT));
         List<Arguments> cases = new ArrayList<>();
         for (JsonNode item : root.get("casos")) {
-            cases.add(Arguments.of(item.get("nota").asText(), item.get("url").asText(), item.get("esperado").asText()));
+            cases.add(Arguments.of(item.get("nota").asString(), item.get("url").asString(), item.get("esperado").asString()));
         }
         return cases.stream();
     }

@@ -25,7 +25,8 @@ import com.emilio.streambox.entity.Role;
 import com.emilio.streambox.entity.User;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.support.TestAccounts;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tools.jackson.databind.ObjectMapper;
 
 /** Tests de integración del inicio de sesión ({@code POST /api/auth/login}). */
 @SpringBootTest
@@ -123,8 +124,8 @@ class AuthControllerIntegrationTest {
                 .andExpect(status().isUnauthorized())
                 .andReturn().getResponse().getContentAsString();
 
-        String messageA = objectMapper.readTree(wrongPassword).get("message").asText();
-        String messageB = objectMapper.readTree(unknownUser).get("message").asText();
+        String messageA = objectMapper.readTree(wrongPassword).get("message").asString();
+        String messageB = objectMapper.readTree(unknownUser).get("message").asString();
         org.junit.jupiter.api.Assertions.assertEquals(messageA, messageB);
     }
 

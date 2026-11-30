@@ -21,13 +21,14 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import com.emilio.streambox.dto.EpisodeRequest;
 import com.emilio.streambox.dto.MovieRequest;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Paridad cliente/servidor de la URL de los subtítulos (revisión de QA de la
@@ -86,8 +87,8 @@ class SubtitlesUrlParityContractTest {
         List<ContractCase> cases = new ArrayList<>();
         for (JsonNode item : root.get("casos")) {
             JsonNode video = item.get("video");
-            cases.add(new ContractCase(item.get("nota").asText(), item.get("url").asText(),
-                    video == null || video.isNull() ? null : video.asText(), item.get("esperado").asText()));
+            cases.add(new ContractCase(item.get("nota").asString(), item.get("url").asString(),
+                    video == null || video.isNull() ? null : video.asString(), item.get("esperado").asString()));
         }
         return cases;
     }

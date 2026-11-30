@@ -45,9 +45,10 @@ import com.emilio.streambox.repository.GenreRepository;
 import com.emilio.streambox.repository.MovieRepository;
 import com.emilio.streambox.repository.SeriesRepository;
 import com.emilio.streambox.repository.UserRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Autorización a nivel de objeto (IDOR/BOLA) y fugas de información de la API
@@ -430,7 +431,7 @@ class SeriesObjectLevelAuthorizationIntegrationTest {
         long createdId = node.get("id").asLong();
 
         assertNotEquals(visible.getId().longValue(), createdId);
-        assertTrue(Instant.parse(node.get("createdAt").asText()).isAfter(Instant.now().minus(1, ChronoUnit.HOURS)));
+        assertTrue(Instant.parse(node.get("createdAt").asString()).isAfter(Instant.now().minus(1, ChronoUnit.HOURS)));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM episodes WHERE series_id = ?",
                 Integer.class, createdId));
         assertEquals("Dark", seriesRepository.findById(visible.getId()).orElseThrow().getTitle());

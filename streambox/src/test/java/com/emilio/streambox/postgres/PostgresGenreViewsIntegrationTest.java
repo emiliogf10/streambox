@@ -18,8 +18,9 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.emilio.streambox.entity.Genre;
 import com.emilio.streambox.entity.Role;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Las dos vistas de géneros contra <b>PostgreSQL real</b>: la de gestión con

@@ -28,8 +28,9 @@ import com.emilio.streambox.entity.Role;
 import com.emilio.streambox.entity.User;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Validación del parámetro {@code title} de las tres búsquedas por título
@@ -137,7 +138,7 @@ class TitleSearchValidationIntegrationTest {
         MockHttpServletResponse response = search(endpoint, "x".repeat(200) + "\u0000");
 
         assertEquals(400, response.getStatus(), response.getContentAsString());
-        String message = body(response).path("validationErrors").path("title").asText();
+        String message = body(response).path("validationErrors").path("title").asString();
         assertTrue(CONTROL_MESSAGE.equals(message) || LENGTH_MESSAGE.equals(message), message);
     }
 
@@ -164,8 +165,8 @@ class TitleSearchValidationIntegrationTest {
     private void assertValidationError(MockHttpServletResponse response, String message) throws Exception {
         assertEquals(400, response.getStatus(), response.getContentAsString());
         JsonNode body = body(response);
-        assertEquals("VALIDATION_ERROR", body.path("code").asText());
-        assertEquals(message, body.path("validationErrors").path("title").asText());
+        assertEquals("VALIDATION_ERROR", body.path("code").asString());
+        assertEquals(message, body.path("validationErrors").path("title").asString());
     }
 
     private JsonNode body(MockHttpServletResponse response) throws Exception {

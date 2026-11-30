@@ -39,7 +39,8 @@ import com.emilio.streambox.security.password.PasswordPolicy;
 import com.emilio.streambox.service.PasswordChangeService;
 
 import jakarta.servlet.http.Cookie;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * {@code PUT /api/users/me/password} de punta a punta: contraseña en la base de

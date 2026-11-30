@@ -35,6 +35,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+import org.yaml.snakeyaml.Yaml;
 
 import com.emilio.streambox.dto.CreateUserRequest;
 import com.emilio.streambox.dto.GenreRequest;
@@ -44,9 +45,9 @@ import com.emilio.streambox.entity.User;
 import com.emilio.streambox.repository.GenreRepository;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Los cuerpos de la API solo se leen en JSON (lo garantiza
@@ -255,6 +256,15 @@ class JsonOnlyRequestBodyIntegrationTest {
      * necesitaba el conversor que se ha quitado. Va con token porque
      * {@code SecurityConfig} solo deja pública {@code /v3/api-docs/**} y esta
      * ruta ({@code .yaml}) no encaja en ese patrón.
+     *
+     * <p>
+     * El YAML se analiza con SnakeYAML (dependencia directa de
+     * {@code spring-boot-starter}, la que usa Spring Boot para leer
+     * {@code application.yml}) y se convierte a un árbol de Jackson 3 para
+     * comparar igual que antes. No se usa {@code jackson-dataformat-yaml}: el
+     * que hay en el classpath es de Jackson 2 y llega solo como transitiva de
+     * springdoc, que puede quitarlo en cualquier versión.
+     * </p>
      */
     @Test
     void elOpenApiEnYamlSigueFuncionando() throws Exception {
@@ -263,12 +273,12 @@ class JsonOnlyRequestBodyIntegrationTest {
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
         assertTrue(yaml.startsWith("openapi:"), "debe ser YAML, no JSON: " + yaml.substring(0, 40));
-        JsonNode document = new ObjectMapper(new YAMLFactory()).readTree(yaml);
+        JsonNode document = objectMapper.valueToTree(new Yaml().load(yaml));
         assertFalse(document.path("paths").path("/api/auth/login").isMissingNode(),
                 "el OpenAPI en YAML debe documentar el login");
-        assertEquals(document.path("info").path("title").asText(),
+        assertEquals(document.path("info").path("title").asString(),
                 objectMapper.readTree(mockMvc.perform(get("/v3/api-docs")).andReturn().getResponse()
-                        .getContentAsString(StandardCharsets.UTF_8)).path("info").path("title").asText(),
+                        .getContentAsString(StandardCharsets.UTF_8)).path("info").path("title").asString(),
                 "el YAML y el JSON describen la misma API");
     }
 

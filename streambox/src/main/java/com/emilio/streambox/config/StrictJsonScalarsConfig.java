@@ -64,8 +64,9 @@ import tools.jackson.databind.type.LogicalType;
  * autoconfigura y que Spring MVC usa para leer todos los {@code @RequestBody}.
  * Solo cambia la <em>lectura</em>: las respuestas se escriben igual. No afecta
  * a los parámetros de consulta ({@code ?page=1}, los convierte Spring, no
- * Jackson), ni al {@code ObjectMapper} de Jackson 2 de
- * {@code SecurityErrorResponseWriter} (solo escribe) ni al de jjwt. Los campos
+ * Jackson), ni a {@code SecurityErrorResponseWriter} (usa este mismo
+ * {@code JsonMapper}, pero solo para escribir) ni al {@code ObjectMapper} de
+ * Jackson 2 que jjwt trae para leer los JWT. Los campos
  * de tipo {@code Object} de {@code UpdateProfileRequest} siguen aceptando
  * cualquier valor: no hay conversión que hacer.
  * </p>

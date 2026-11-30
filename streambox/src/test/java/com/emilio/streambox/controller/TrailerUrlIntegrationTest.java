@@ -54,7 +54,8 @@ import com.emilio.streambox.repository.SeriesRepository;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
 import com.emilio.streambox.validation.YouTubeUrlSamples;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Tráiler ({@code trailerUrl}) y vídeo opcional ({@code videoUrl}) de

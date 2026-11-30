@@ -40,10 +40,11 @@ import com.emilio.streambox.entity.Series;
 import com.emilio.streambox.entity.User;
 import com.emilio.streambox.service.SeriesFavoriteService;
 import com.emilio.streambox.service.SeriesService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.persistence.EntityManagerFactory;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Catálogo y "Mi lista" de series sobre un <b>PostgreSQL real</b> (revisión de
@@ -159,7 +160,7 @@ class PostgresSeriesCatalogIntegrationTest extends PostgresIntegrationTestSuppor
         JsonNode list = json(mockMvc.perform(get(SERIES).header("Authorization", userToken))
                 .andExpect(status().isOk()));
         assertEquals(1, list.get("totalElements").asInt());
-        assertEquals("Llena", list.get("content").get(0).get("title").asText());
+        assertEquals("Llena", list.get("content").get(0).get("title").asString());
         assertEquals(2, list.get("content").get(0).get("seasonCount").asInt());
         assertEquals(3, list.get("content").get(0).get("episodeCount").asInt());
         assertEquals(1, search("genreId", String.valueOf(drama.getId())).get("totalElements").asInt());
@@ -305,7 +306,7 @@ class PostgresSeriesCatalogIntegrationTest extends PostgresIntegrationTestSuppor
 
     private static List<String> titles(JsonNode page) {
         List<String> titles = new ArrayList<>();
-        page.get("content").forEach(node -> titles.add(node.get("title").asText()));
+        page.get("content").forEach(node -> titles.add(node.get("title").asString()));
         return titles;
     }
 

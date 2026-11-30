@@ -50,9 +50,10 @@ import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
 import com.emilio.streambox.security.password.PasswordPolicy;
 import com.emilio.streambox.support.AdjustableClock;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.servlet.http.Cookie;
+
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Revisión independiente (QA) de «He olvidado mi contraseña»: lo que no

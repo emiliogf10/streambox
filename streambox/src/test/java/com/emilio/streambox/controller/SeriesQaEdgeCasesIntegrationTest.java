@@ -64,10 +64,11 @@ import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
 import com.emilio.streambox.service.SeriesFavoriteService;
 import com.emilio.streambox.service.SeriesService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.persistence.EntityManagerFactory;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Revisión independiente (QA) de la funcionalidad de series: casos límite que
@@ -984,7 +985,7 @@ class SeriesQaEdgeCasesIntegrationTest {
 
     private List<String> favoriteTitles() throws Exception {
         List<String> titles = new ArrayList<>();
-        json(getOk(SERIES_FAVORITES, userToken)).forEach(node -> titles.add(node.get("title").asText()));
+        json(getOk(SERIES_FAVORITES, userToken)).forEach(node -> titles.add(node.get("title").asString()));
         return titles;
     }
 
@@ -1010,7 +1011,7 @@ class SeriesQaEdgeCasesIntegrationTest {
 
     private static List<String> titles(JsonNode page) {
         List<String> titles = new ArrayList<>();
-        page.get("content").forEach(node -> titles.add(node.get("title").asText()));
+        page.get("content").forEach(node -> titles.add(node.get("title").asString()));
         return titles;
     }
 

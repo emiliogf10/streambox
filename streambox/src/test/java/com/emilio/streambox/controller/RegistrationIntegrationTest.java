@@ -53,9 +53,10 @@ import com.emilio.streambox.repository.MovieRepository;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
 import com.emilio.streambox.support.AdjustableClock;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.servlet.http.Cookie;
+
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Registro con verificación del correo ({@code POST /api/users} → 202), contra

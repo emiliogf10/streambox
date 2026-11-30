@@ -46,9 +46,10 @@ import com.emilio.streambox.repository.MovieRepository;
 import com.emilio.streambox.repository.SeriesRepository;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Revisión independiente (QA) de {@code GET /api/series/{id}/similar}: los
@@ -144,7 +145,7 @@ class SimilarSeriesQaIntegrationTest {
             assertEquals(ofMissing.getStatus(), ofHidden.getStatus());
             assertEquals(headers(ofMissing), headers(ofHidden), "las cabeceras no deben delatar la serie oculta");
             assertEquals(withoutVolatileFields(ofMissing), withoutVolatileFields(ofHidden));
-            assertEquals("RESOURCE_NOT_FOUND", objectMapper.readTree(ofHidden.getContentAsString()).get("code").asText());
+            assertEquals("RESOURCE_NOT_FOUND", objectMapper.readTree(ofHidden.getContentAsString()).get("code").asString());
         }
     }
 
@@ -272,7 +273,7 @@ class SimilarSeriesQaIntegrationTest {
             assertTrue(size <= 24, "más de 24 series: " + body);
             assertTrue(asked.contains(size), "debe usar uno de los límites pedidos " + asked + ", no " + size);
         } else {
-            assertEquals("VALIDATION_ERROR", objectMapper.readTree(body).get("code").asText());
+            assertEquals("VALIDATION_ERROR", objectMapper.readTree(body).get("code").asString());
         }
     }
 
@@ -435,7 +436,7 @@ class SimilarSeriesQaIntegrationTest {
     /** Cuerpo de error sin lo que cambia entre peticiones sin revelar nada: la hora y la ruta pedida. */
     private JsonNode withoutVolatileFields(MockHttpServletResponse response) throws Exception {
         ObjectNode body = (ObjectNode) objectMapper.readTree(response.getContentAsString());
-        assertTrue(body.has("message") && !body.get("message").asText().isBlank(), "sin mensaje: " + body);
+        assertTrue(body.has("message") && !body.get("message").asString().isBlank(), "sin mensaje: " + body);
         body.remove("timestamp");
         body.remove("path");
         return body;

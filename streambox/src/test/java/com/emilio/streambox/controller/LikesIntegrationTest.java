@@ -52,11 +52,12 @@ import com.emilio.streambox.repository.SeriesRepository;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
 import com.emilio.streambox.service.LikeService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.servlet.http.Cookie;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Tests de punta a punta de los «me gusta» ({@code /api/users/me/likes/...}),
@@ -185,8 +186,8 @@ class LikesIntegrationTest {
         JsonNode like = error(put(MOVIES + "/987654").header("Authorization", aliceToken), 404);
         JsonNode detail = error(get("/api/movies/987654").header("Authorization", aliceToken), 404);
 
-        assertEquals("RESOURCE_NOT_FOUND", like.get("code").asText());
-        assertEquals("Película no encontrada", like.get("message").asText());
+        assertEquals("RESOURCE_NOT_FOUND", like.get("code").asString());
+        assertEquals("Película no encontrada", like.get("message").asString());
         assertSameError(detail, like);
         assertEquals(0, countMovieLikes(alice));
     }
@@ -267,8 +268,8 @@ class LikesIntegrationTest {
         JsonNode missingLike = error(put(SERIES + "/987654").header("Authorization", aliceToken), 404);
         JsonNode missingDetail = error(get("/api/series/987654").header("Authorization", aliceToken), 404);
 
-        assertEquals("RESOURCE_NOT_FOUND", hiddenLike.get("code").asText());
-        assertEquals("Serie no encontrada", hiddenLike.get("message").asText());
+        assertEquals("RESOURCE_NOT_FOUND", hiddenLike.get("code").asString());
+        assertEquals("Serie no encontrada", hiddenLike.get("message").asString());
         assertSameError(missingLike, hiddenLike);
         assertSameError(missingDetail, hiddenLike);
         assertEquals(0, countSeriesLikes(alice));

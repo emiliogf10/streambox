@@ -27,7 +27,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import com.emilio.streambox.entity.Genre;
 import com.emilio.streambox.entity.Role;
 import com.emilio.streambox.validation.YouTubeUrlSamples;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Tráiler y vídeo opcional a través de la API contra <b>PostgreSQL real</b>.

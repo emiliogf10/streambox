@@ -54,10 +54,11 @@ import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.repository.WatchProgressRepository;
 import com.emilio.streambox.security.JwtService;
 import com.emilio.streambox.service.WatchProgressService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.servlet.http.Cookie;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Tests de punta a punta del progreso de visionado
@@ -247,8 +248,8 @@ class WatchProgressIntegrationTest {
         JsonNode saved = error(saveRequest(aliceToken, MOVIE_PROGRESS, MISSING_ID, 10, 100), 404);
         JsonNode read = error(get(MOVIE_PROGRESS + "/" + MISSING_ID).header("Authorization", aliceToken), 404);
 
-        assertEquals("RESOURCE_NOT_FOUND", saved.get("code").asText());
-        assertEquals("Película no encontrada", saved.get("message").asText());
+        assertEquals("RESOURCE_NOT_FOUND", saved.get("code").asString());
+        assertEquals("Película no encontrada", saved.get("message").asString());
         assertSameError(detail, saved);
         assertSameError(detail, read);
         assertEquals(0, countRows("user_movie_progress", alice));
@@ -261,8 +262,8 @@ class WatchProgressIntegrationTest {
 
         JsonNode error = error(saveRequest(aliceToken, MOVIE_PROGRESS, noVideo.getId(), 10, 100), 409);
 
-        assertEquals("NO_VIDEO_AVAILABLE", error.get("code").asText());
-        assertEquals("Esta película no tiene vídeo: no se puede guardar por dónde vas", error.get("message").asText());
+        assertEquals("NO_VIDEO_AVAILABLE", error.get("code").asString());
+        assertEquals("Esta película no tiene vídeo: no se puede guardar por dónde vas", error.get("message").asString());
         assertEquals(409, error.get("status").asInt());
         assertEquals(0, countRows("user_movie_progress", alice));
         mockMvc.perform(get(MOVIE_PROGRESS + "/" + noVideo.getId()).header("Authorization", aliceToken))
@@ -291,8 +292,8 @@ class WatchProgressIntegrationTest {
                 saveRequest(aliceToken, EPISODE_PROGRESS, MISSING_ID, 10, 100),
                 get(EPISODE_PROGRESS + "/" + MISSING_ID).header("Authorization", aliceToken))) {
             JsonNode error = error(request, 404);
-            assertEquals("RESOURCE_NOT_FOUND", error.get("code").asText());
-            assertEquals("Episodio no encontrado", error.get("message").asText());
+            assertEquals("RESOURCE_NOT_FOUND", error.get("code").asString());
+            assertEquals("Episodio no encontrado", error.get("message").asString());
         }
         assertEquals(0, countRows("user_episode_progress", alice));
     }
@@ -303,9 +304,9 @@ class WatchProgressIntegrationTest {
 
         JsonNode error = error(saveRequest(aliceToken, EPISODE_PROGRESS, noVideo.getId(), 10, 100), 409);
 
-        assertEquals("NO_VIDEO_AVAILABLE", error.get("code").asText());
+        assertEquals("NO_VIDEO_AVAILABLE", error.get("code").asString());
         assertEquals("Este episodio no tiene vídeo: no se puede guardar por dónde vas",
-                error.get("message").asText());
+                error.get("message").asString());
         assertEquals(0, countRows("user_episode_progress", alice));
     }
 
@@ -349,8 +350,8 @@ class WatchProgressIntegrationTest {
                 .header("Authorization", aliceToken), 404);
         JsonNode missingDetail = error(get("/api/series/" + MISSING_ID).header("Authorization", aliceToken), 404);
 
-        assertEquals("RESOURCE_NOT_FOUND", hiddenProgress.get("code").asText());
-        assertEquals("Serie no encontrada", hiddenProgress.get("message").asText());
+        assertEquals("RESOURCE_NOT_FOUND", hiddenProgress.get("code").asString());
+        assertEquals("Serie no encontrada", hiddenProgress.get("message").asString());
         assertSameError(missingProgress, hiddenProgress);
         assertSameError(missingDetail, hiddenProgress);
     }
@@ -550,9 +551,9 @@ class WatchProgressIntegrationTest {
         JsonNode row = json(get(CONTINUE).header("Authorization", aliceToken));
         assertEquals(1, row.size());
         JsonNode card = row.get(0);
-        assertEquals("EPISODE", card.get("type").asText());
+        assertEquals("EPISODE", card.get("type").asString());
         assertEquals(dark12.getId().longValue(), card.get("id").asLong());
-        assertEquals("Episodio 1x2", card.get("title").asText());
+        assertEquals("Episodio 1x2", card.get("title").asString());
         assertEquals(1, card.get("seasonNumber").asInt());
         assertEquals(2, card.get("episodeNumber").asInt());
         assertEquals(dark.getId().longValue(), card.get("seriesId").asLong());
@@ -561,7 +562,7 @@ class WatchProgressIntegrationTest {
             assertTrue(card.has(field), field + " debe venir en el JSON");
             assertTrue(card.get(field).isNull(), field);
         }
-        assertEquals("2026-01-01T00:01:00Z", card.get("updatedAt").asText());
+        assertEquals("2026-01-01T00:01:00Z", card.get("updatedAt").asString());
     }
 
     /**
@@ -611,7 +612,7 @@ class WatchProgressIntegrationTest {
         assertEquals(10, json(get(CONTINUE).header("Authorization", aliceToken)).size());
         JsonNode one = json(get(CONTINUE).param("limit", "1").header("Authorization", aliceToken));
         assertEquals(1, one.size());
-        assertEquals("Película 10", one.get(0).get("title").asText());
+        assertEquals("Película 10", one.get(0).get("title").asString());
         assertEquals(11, json(get(CONTINUE).param("limit", "24").header("Authorization", aliceToken)).size());
     }
 
@@ -739,7 +740,7 @@ class WatchProgressIntegrationTest {
         JsonNode row = json(get(CONTINUE).header("Authorization", aliceToken));
         assertEquals(2, row.size());
         assertEquals(java.util.Set.of("EPISODE:" + lost11.getId(), "MOVIE:" + dune.getId()),
-                row.valueStream().map(node -> node.get("type").asText() + ":" + node.get("id").asLong())
+                row.valueStream().map(node -> node.get("type").asString() + ":" + node.get("id").asLong())
                         .collect(java.util.stream.Collectors.toSet()));
         assertEquals(1, countRows("user_episode_progress", alice));
     }

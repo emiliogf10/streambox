@@ -41,8 +41,8 @@ import com.emilio.streambox.security.JwtService;
 import com.emilio.streambox.specification.MovieSpecification;
 import com.emilio.streambox.specification.SeriesSpecification;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Búsqueda por título sin acentos (migración V5) en todos los endpoints que la
@@ -288,7 +288,7 @@ class TitleSearchIntegrationTest {
 
     private static List<String> titles(JsonNode page) {
         List<String> titles = new ArrayList<>();
-        page.get("content").forEach(item -> titles.add(item.get("title").asText()));
+        page.get("content").forEach(item -> titles.add(item.get("title").asString()));
         return titles;
     }
 

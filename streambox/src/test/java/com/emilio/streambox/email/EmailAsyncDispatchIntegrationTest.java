@@ -27,7 +27,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.emilio.streambox.email.MemoryEmailSender.SentEmail;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Envío <b>asíncrono</b> real del correo ({@code streambox.email.async=true},

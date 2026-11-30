@@ -35,8 +35,9 @@ import org.springframework.test.context.ActiveProfiles;
 import com.emilio.streambox.entity.Role;
 import com.emilio.streambox.entity.User;
 import com.emilio.streambox.repository.UserRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Las peticiones que rechaza el cortafuegos HTTP de Spring Security
@@ -193,9 +194,9 @@ class RequestRejectedTomcatIntegrationTest {
                 "el error debe ir en JSON: " + response.header("Content-Type"));
         JsonNode body = objectMapper.readTree(response.body());
         assertEquals(400, body.path("status").asInt(), response.body());
-        assertEquals("MALFORMED_REQUEST", body.path("code").asText(), response.body());
-        assertEquals(path, body.path("path").asText(), response.body());
-        assertEquals(JsonRequestRejectedHandler.MESSAGE, body.path("message").asText(), response.body());
+        assertEquals("MALFORMED_REQUEST", body.path("code").asString(), response.body());
+        assertEquals(path, body.path("path").asString(), response.body());
+        assertEquals(JsonRequestRejectedHandler.MESSAGE, body.path("message").asString(), response.body());
         assertFalse(response.body().contains("rejected"), "no debe filtrar el mensaje del cortafuegos");
         // Un 4xx que cualquiera puede provocar no va al log de errores.
         assertFalse(output.getAll().contains("Error no controlado"),
@@ -310,9 +311,9 @@ class RequestRejectedTomcatIntegrationTest {
 
         JsonNode body = objectMapper.readTree(response.body());
         assertEquals(400, body.path("status").asInt(), response.body());
-        assertEquals("MALFORMED_REQUEST", body.path("code").asText(), response.body());
-        assertEquals(path, body.path("path").asText(), response.body());
-        assertEquals(JsonRequestRejectedHandler.MESSAGE, body.path("message").asText(), response.body());
+        assertEquals("MALFORMED_REQUEST", body.path("code").asString(), response.body());
+        assertEquals(path, body.path("path").asString(), response.body());
+        assertEquals(JsonRequestRejectedHandler.MESSAGE, body.path("message").asString(), response.body());
         assertFalse(response.body().contains("rejected"), "no debe filtrar el mensaje del cortafuegos");
     }
 }
