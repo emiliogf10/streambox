@@ -698,6 +698,10 @@ test.describe('Acciones de la página de un título: tableta 768x1024 y ancho es
     await page.goto('/');
     await page.getByRole('region', { name: HERO_TITLE }).getByRole('link', { name: /^Más información/ }).click();
     const header = page.getByRole('region', { name: HERO_TITLE });
+    // El banner de la portada es también una región con este nombre y tiene su propio «Mi lista»: sin esperar
+    // al h1 de la página del título (React Router pinta la ruta nueva en una transición), el botón podía
+    // resolverse aún en la portada y desaparecer antes de medirlo (boundingBox() === null; visto en el CI).
+    await expect(header.getByRole('heading', { level: 1, name: HERO_TITLE })).toBeVisible();
     const list = header.getByRole('button', { name: /^Mi lista/ });
     const like = header.getByRole('button', { name: /^Me gusta/ });
     await expect(list).toBeVisible();
