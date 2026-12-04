@@ -28,6 +28,7 @@ import type {
   Recommendations,
   Series,
   SeriesDetail,
+  TitleRating,
   User,
   WatchHistoryItem,
   WatchStats,
@@ -99,6 +100,19 @@ export const CONTINUE_WATCHING = 'GET /api/users/me/continue-watching?limit=12';
 
 /** «Vistos recientemente» del perfil (`GET /api/users/me/watch-history?limit=12`); por defecto, vacío. */
 export const WATCH_HISTORY = 'GET /api/users/me/watch-history?limit=12';
+
+/**
+ * Valoraciones de un título (`GET /api/{movies|series}/{id}/rating`), que pide la
+ * página de cada película y de cada serie. Por defecto (ver {@link routeFetch}),
+ * sin valoraciones ({@link makeTitleRating}). El id cambia en cada test, así que
+ * el valor por defecto va por patrón y no por clave exacta.
+ */
+const TITLE_RATING_PATTERN = /^GET \/api\/(movies|series)\/\d+\/rating$/;
+
+/** Valoraciones de prueba; por defecto, las de un título que nadie ha valorado. */
+export function makeTitleRating(overrides: Partial<TitleRating> = {}): TitleRating {
+  return { average: null, count: 0, userRating: null, ...overrides };
+}
 
 /** Cifras de lo visto del perfil (`GET /api/users/me/watch-stats`); por defecto, todo a cero. */
 export const WATCH_STATS = 'GET /api/users/me/watch-stats';
@@ -352,6 +366,10 @@ export function currentUserAs(user: User): () => Response {
  * historial ({@link WATCH_HISTORY}: vacío) y las cifras de lo visto
  * ({@link WATCH_STATS}: ceros), igual: el perfil los pide siempre.
  *
+ * Las valoraciones de cualquier título (`GET /api/{movies|series}/{id}/rating`)
+ * responden «sin valoraciones» ({@link makeTitleRating}): la página de cada
+ * título las pide siempre. Un manejador con la clave exacta gana a este.
+ *
  * Y {@link REFRESH_SESSION} (`POST /api/auth/refresh`) responde por defecto 401
  * `SESSION_EXPIRED` («no hay sesión que renovar»): `apiFetch` lo pide ante
  * cualquier 401 de una ruta autenticada, también en el arranque sin sesión, así
@@ -380,7 +398,8 @@ export function routeFetch(fetchMock: Mock<typeof fetch>, routes: Record<string,
   };
   fetchMock.mockImplementation(async (input, init = {}) => {
     const key = `${init.method ?? 'GET'} ${String(input)}`;
-    const handler = withDefaults[key];
+    const handler =
+      withDefaults[key] ?? (TITLE_RATING_PATTERN.test(key) ? () => jsonResponse(makeTitleRating()) : undefined);
     if (!handler) throw new Error(`Petición no prevista en el test: ${key}`);
     return handler({ url: String(input), init });
   });

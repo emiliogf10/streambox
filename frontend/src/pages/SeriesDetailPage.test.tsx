@@ -22,6 +22,7 @@ import {
   jsonResponse,
   makeEpisode,
   makeSeriesDetail,
+  makeTitleRating,
   makeUser,
   noContentResponse,
   renderWithProviders,
@@ -629,7 +630,7 @@ describe('SeriesDetailPage: ficha', () => {
     expect(screen.getByRole('region', { name: 'Ficha' })).not.toHaveTextContent('Invalid Date');
   });
 
-  it('jerarquía de encabezados: h1 (título), h2 «Episodios» con sus h3 y después el h2 «Ficha»', async () => {
+  it('jerarquía de encabezados: h1 (título), h2 «Episodios» con sus h3 y después los h2 «Ficha» y «Valoraciones»', async () => {
     renderDetail();
 
     await screen.findByRole('region', { name: 'Ficha' });
@@ -641,7 +642,34 @@ describe('SeriesDetailPage: ficha', () => {
       'H3:2. Episodio 2',
       'H3:3. Episodio 3',
       'H2:Ficha',
+      'H2:Valoraciones',
     ]);
+  });
+});
+
+/**
+ * Valoraciones de 1 a 5 estrellas: van en la columna de la ficha, debajo de
+ * ella (fuera de la lista de episodios), piden las de ESTA serie y son iguales
+ * para USER y ADMIN. El detalle de la sección está en `TitleRatingSection.test.tsx`.
+ */
+describe('SeriesDetailPage: valoraciones', () => {
+  it.each([
+    ['un usuario', {}],
+    ['un administrador', AS_ADMIN],
+  ])('para %s: sin valoraciones, invita a puntuar «esta serie», bajo la ficha', async (_role, extra) => {
+    renderDetail('/series/7', () => jsonResponse(series), {
+      ...extra,
+      'GET /api/series/7/rating': () => jsonResponse(makeTitleRating()),
+    });
+
+    const section = await screen.findByRole('region', { name: 'Valoraciones' });
+    expect(await within(section).findByText('Sé la primera persona en puntuar esta serie.')).toBeInTheDocument();
+    expect(within(section).getByRole('group', { name: 'Tu valoración' })).toBeInTheDocument();
+    expect(within(section).queryByRole('button', { name: 'Quitar mi valoración' })).not.toBeInTheDocument();
+    const sheet = screen.getByRole('region', { name: 'Ficha' });
+    expect(sheet.parentElement).toContainElement(section);
+    expect(sheet.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Episodios' })).not.toContainElement(section);
   });
 });
 

@@ -5,6 +5,7 @@ import java.util.Set;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,8 +23,11 @@ import com.emilio.streambox.dto.SeriesDetailResponse;
 import com.emilio.streambox.dto.SeriesPageResponse;
 import com.emilio.streambox.dto.SeriesRequest;
 import com.emilio.streambox.dto.SeriesResponse;
+import com.emilio.streambox.dto.TitleRatingResponse;
 import com.emilio.streambox.exception.InvalidParameterException;
+import com.emilio.streambox.security.AuthenticatedUser;
 import com.emilio.streambox.service.MovieService;
+import com.emilio.streambox.service.RatingService;
 import com.emilio.streambox.service.SeriesService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -78,14 +82,17 @@ public class SeriesController {
             + "»). trailerUrl es opcional";
 
     private final SeriesService seriesService;
+    private final RatingService ratingService;
 
     /**
      * Crea el controlador de series.
      *
      * @param seriesService servicio con la lógica del catálogo de series
+     * @param ratingService servicio de las valoraciones (la nota media de cada serie)
      */
-    public SeriesController(SeriesService seriesService) {
+    public SeriesController(SeriesService seriesService, RatingService ratingService) {
         this.seriesService = seriesService;
+        this.ratingService = ratingService;
     }
 
     /**
@@ -219,6 +226,41 @@ public class SeriesController {
             @Max(value = MovieService.MAX_SIMILAR_LIMIT, message = "El límite máximo es 24") int limit) {
 
         return seriesService.getSimilarSeries(id, limit);
+    }
+
+    /**
+     * Obtiene las valoraciones de una serie visible: la nota media de todos,
+     * cuántos la han valorado y la nota del usuario autenticado. Gemelo de
+     * {@code GET /api/movies/{id}/rating}; el método se llama distinto porque
+     * springdoc usa el nombre como {@code operationId}.
+     *
+     * <p>
+     * Una serie sin episodios responde el mismo 404, con el mismo cuerpo, que
+     * una inexistente, aunque tenga valoraciones guardadas: se conservan y
+     * vuelven a verse si la serie recupera algún episodio.
+     * </p>
+     *
+     * @param id        identificador de la serie
+     * @param principal usuario autenticado
+     * @return media (o {@code null}), recuento y nota propia (o {@code null})
+     */
+    @GetMapping("/{id}/rating")
+    @Operation(summary = "Obtiene las valoraciones de una serie", description = "Devuelve la nota media de la "
+            + "serie (de 1 a 5 estrellas, redondeada a un decimal; null si nadie la ha valorado), cuántos "
+            + "usuarios la han valorado y la nota que le ha puesto el usuario autenticado (null si no la ha "
+            + "valorado). Nunca muestra la nota de otro usuario. Una serie sin episodios responde 404, igual "
+            + "que una inexistente.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Valoraciones obtenidas correctamente"),
+            @ApiResponse(responseCode = "400", description = "El id no es un número entero válido"),
+            @ApiResponse(responseCode = "401", description = "El usuario no está autenticado"),
+            @ApiResponse(responseCode = "404", description = "La serie no existe o no tiene episodios")
+    })
+    public TitleRatingResponse getSeriesRating(
+            @PathVariable Long id,
+            @AuthenticationPrincipal AuthenticatedUser principal) {
+
+        return ratingService.getSeriesRating(principal.id(), id);
     }
 
     /**

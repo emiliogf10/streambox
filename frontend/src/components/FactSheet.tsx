@@ -34,8 +34,10 @@ interface Props {
  * aquí cada dato lleva su nombre («Estreno», «Duración»), como en la ficha
  * técnica de cualquier catálogo. Y añade lo que el banner no tiene: los géneros
  * como enlaces para seguir explorando (en películas) y desde cuándo está el
- * título en el catálogo. Solo datos que da la API: no hay reparto, director ni
- * valoración, así que no se reserva sitio para ellos.
+ * título en el catálogo. Solo datos que da la API: no hay reparto ni director,
+ * así que no se reserva sitio para ellos. Las valoraciones van aparte, justo
+ * debajo (`TitleRatingSection`): no son un dato fijo sino una sección con su
+ * propia carga, sus errores y un formulario.
  *
  * **Accesibilidad.** `<dl>` hace que un lector de pantalla anuncie cada par
  * nombre-valor; la sección tiene nombre («Ficha») y su título se puede

@@ -1,7 +1,12 @@
 import { Link, useParams } from 'react-router-dom';
 import { Pencil, SearchX } from 'lucide-react';
 import { BackLink } from '../components/BackLink';
-import { DETAIL_CONTAINER_CLASS, MOVIE_FACTS_CLASS, MOVIE_FACTS_LIST_CLASS } from '../components/bannerGridStyles';
+import {
+  DETAIL_CONTAINER_CLASS,
+  MOVIE_FACTS_CLASS,
+  MOVIE_FACTS_LIST_CLASS,
+  MOVIE_RATING_CLASS,
+} from '../components/bannerGridStyles';
 import { buttonClasses } from '../components/buttonStyles';
 import { DetailSkeleton } from '../components/CatalogSkeleton';
 import { EmptyState } from '../components/EmptyState';
@@ -15,6 +20,7 @@ import { LikeButton } from '../components/LikeButton';
 import { MovieMetaTags } from '../components/MovieMetaTags';
 import { NothingToWatchNote } from '../components/NothingToWatchNote';
 import { SimilarTitlesRow } from '../components/SimilarTitlesRow';
+import { TitleRatingSection } from '../components/TitleRatingSection';
 import { TrailerButton } from '../components/TrailerButton';
 import { WatchButton } from '../components/WatchButton';
 import { WatchProgressBar } from '../components/WatchProgressBar';
@@ -118,6 +124,13 @@ export function MovieDetailPage() {
  * comparten un contenedor centrado con ancho máximo (`DETAIL_CONTAINER_CLASS`),
  * así que la composición se equilibra en cualquier ancho, de 1024 a 1920 px, y
  * en móvil y tableta todo sigue en una columna.
+ *
+ * Bajo la ficha, las **valoraciones** ({@link TitleRatingSection}): la nota
+ * media de todos y «Tu valoración» con cinco estrellas, en otra banda con la
+ * misma línea superior. Van con la ficha y no en la fila de acciones del banner
+ * porque la nota media es un dato del título (como el año o la duración), y un
+ * grupo de cinco estrellas con su botón de guardar no cabe como una acción más
+ * en móvil. «Me gusta» sigue arriba: es otra cosa (alimenta las recomendaciones).
  *
  * Al pie, la fila **«Películas similares»** ({@link SimilarTitlesRow}), en el
  * mismo contenedor centrado: se pide solo cuando el servidor ha confirmado la
@@ -224,6 +237,7 @@ function MovieDetailView({ movie, confirmed }: { movie: Movie; confirmed: boolea
 
       <div className={`${DETAIL_CONTAINER_CLASS} px-4 sm:px-6`}>
         <FactSheet facts={movieFacts(movie)} className={MOVIE_FACTS_CLASS} listClassName={MOVIE_FACTS_LIST_CLASS} />
+        <TitleRatingSection kind="movie" id={movie.id} className={MOVIE_RATING_CLASS} />
       </div>
       {/* Mismo contenedor centrado, pero sin relleno propio: la fila ya lleva el suyo (y sus tarjetas se alinean con la ficha).
           `empty:hidden`: sin similares la fila no pinta nada, y su margen no debe dejar un hueco al pie.

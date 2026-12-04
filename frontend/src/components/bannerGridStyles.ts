@@ -107,8 +107,29 @@ export const MOVIE_FACTS_CLASS = 'border-t border-line pt-6 md:pt-8';
 /** Lista de la ficha de una película (ver {@link MOVIE_FACTS_CLASS}). */
 export const MOVIE_FACTS_LIST_CLASS = 'grid grid-cols-2 gap-x-6 gap-y-5 sm:flex sm:flex-wrap sm:gap-x-12';
 
+/**
+ * Valoraciones de una película (`TitleRatingSection`): otra banda bajo la ficha,
+ * con la misma línea superior que la ancla al ancho del contenedor. Van con la
+ * ficha porque son datos del título (la nota media), no una acción del banner.
+ */
+export const MOVIE_RATING_CLASS = 'mt-8 border-t border-line pt-6 md:mt-10 md:pt-8';
+
+/**
+ * Columna lateral de una serie (ficha y valoraciones, una encima de otra): en
+ * móvil y tableta, debajo de los episodios; desde `lg`, junto a ellos.
+ * `lg:self-start` va aquí y no en cada tarjeta: dentro de esta columna (`flex`),
+ * `self-start` encogería cada tarjeta a lo ancho de su contenido.
+ */
+export const SERIES_ASIDE_CLASS = 'flex min-w-0 flex-col gap-8 lg:gap-6 lg:self-start';
+
 /** Ficha de una serie: desde `lg`, tarjeta en la columna lateral junto a los episodios. */
-export const SERIES_FACTS_CLASS = 'lg:self-start lg:rounded-xl lg:border lg:border-line lg:bg-surface/60 lg:p-6';
+export const SERIES_FACTS_CLASS = 'lg:rounded-xl lg:border lg:border-line lg:bg-surface/60 lg:p-6';
+
+/**
+ * Valoraciones de una serie, bajo su ficha: en móvil y tableta, separadas de
+ * ella con una línea; desde `lg`, una tarjeta como la de la ficha.
+ */
+export const SERIES_RATING_CLASS = `border-t border-line pt-6 ${SERIES_FACTS_CLASS}`;
 
 /** Lista de la ficha de una serie: dos columnas en móvil y en la columna lateral; tres en tableta. */
 export const SERIES_FACTS_LIST_CLASS = 'grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-2';

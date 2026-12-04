@@ -11,6 +11,222 @@ servers:
 - url: http://localhost:8080
   description: Backend local (perfil dev)
 paths:
+  /api/users/me/ratings/series/{seriesId}:
+    put:
+      tags:
+      - rating-controller
+      summary: Pone o cambia mi nota a una serie
+      description: Guarda la nota (de 1 a 5 estrellas) del usuario autenticado a la serie, sustituyendo la anterior si la
+        había. Es idempotente. Responde con la nota media, el recuento y la nota propia ya actualizados. Solo se admiten series
+        con episodios. Las estrellas son independientes del «me gusta».
+      operationId: rateSeries
+      parameters:
+      - name: seriesId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RatingRequest'
+        required: true
+      responses:
+        '200':
+          description: 'Nota guardada: el resumen del título ya actualizado, con userRating = la nota nueva'
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/TitleRatingResponse'
+        '400':
+          description: 'Id no válido, o nota ausente o fuera de 1..5 (VALIDATION_ERROR, con el detalle en validationErrors.rating:
+            «La nota es obligatoria» o «La nota debe estar entre 1 y 5 estrellas»), o una nota que no es un número entero
+            (un decimal como 4.5, un texto como "5" o un booleano: MALFORMED_REQUEST)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: El usuario no está autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'Código CSRF_REJECTED: la petición se autentica por la cookie streambox_token y le falta la cabecera
+            X-Requested-With: StreamBox (defensa CSRF). Con Authorization: Bearer no se exige'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 'Serie no encontrada: no existe o no tiene episodios, sin distinguir entre ambos casos'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - cookieAuth: []
+      - bearerAuth: []
+    delete:
+      tags:
+      - rating-controller
+      summary: Quita mi nota a una serie
+      description: 'Borra la nota del usuario autenticado a la serie, que deja de contar en la media. Es idempotente: si no
+        tenía nota, responde igual. Una serie inexistente o sin episodios da el mismo 404.'
+      operationId: removeSeriesRating
+      parameters:
+      - name: seriesId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: 'Nota quitada (o no había ninguna): el resumen del título ya actualizado, con userRating = null'
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/TitleRatingResponse'
+        '400':
+          description: El id no es un número entero válido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: El usuario no está autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'Código CSRF_REJECTED: la petición se autentica por la cookie streambox_token y le falta la cabecera
+            X-Requested-With: StreamBox (defensa CSRF). Con Authorization: Bearer no se exige'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 'Serie no encontrada: no existe o no tiene episodios, sin distinguir entre ambos casos'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - cookieAuth: []
+      - bearerAuth: []
+  /api/users/me/ratings/movies/{movieId}:
+    put:
+      tags:
+      - rating-controller
+      summary: Pone o cambia mi nota a una película
+      description: 'Guarda la nota (de 1 a 5 estrellas) del usuario autenticado a la película, sustituyendo la anterior si
+        la había. Es idempotente. Responde con la nota media, el recuento y la nota propia ya actualizados. Las estrellas
+        son independientes del «me gusta»: votar no lo da ni lo quita y no cambia las recomendaciones.'
+      operationId: rateMovie
+      parameters:
+      - name: movieId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RatingRequest'
+        required: true
+      responses:
+        '200':
+          description: 'Nota guardada: el resumen del título ya actualizado, con userRating = la nota nueva'
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/TitleRatingResponse'
+        '400':
+          description: 'Id no válido, o nota ausente o fuera de 1..5 (VALIDATION_ERROR, con el detalle en validationErrors.rating:
+            «La nota es obligatoria» o «La nota debe estar entre 1 y 5 estrellas»), o una nota que no es un número entero
+            (un decimal como 4.5, un texto como "5" o un booleano: MALFORMED_REQUEST)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: El usuario no está autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'Código CSRF_REJECTED: la petición se autentica por la cookie streambox_token y le falta la cabecera
+            X-Requested-With: StreamBox (defensa CSRF). Con Authorization: Bearer no se exige'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Película no encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - cookieAuth: []
+      - bearerAuth: []
+    delete:
+      tags:
+      - rating-controller
+      summary: Quita mi nota a una película
+      description: 'Borra la nota del usuario autenticado a la película, que deja de contar en la media. Es idempotente: si
+        no tenía nota, responde igual. Una película inexistente da 404 (la respuesta lleva su media).'
+      operationId: removeMovieRating
+      parameters:
+      - name: movieId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: 'Nota quitada (o no había ninguna): el resumen del título ya actualizado, con userRating = null'
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/TitleRatingResponse'
+        '400':
+          description: El id no es un número entero válido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: El usuario no está autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'Código CSRF_REJECTED: la petición se autentica por la cookie streambox_token y le falta la cabecera
+            X-Requested-With: StreamBox (defensa CSRF). Con Authorization: Bearer no se exige'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Película no encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - cookieAuth: []
+      - bearerAuth: []
   /api/users/me/progress/movies/{movieId}:
     get:
       tags:
@@ -2086,9 +2302,9 @@ paths:
             si este intento necesita captchaToken y no lo trae (por defecto, desde 3 fallos en el contador de la cuenta, de
             10 logins fallidos desde esta IP o de 100 en toda la aplicación en 15 minutos; solo un navegador con una cookie
             streambox_device válida queda libre de las dos últimas y lo ve únicamente por los fallos de su propio contador),
-            y CAPTCHA_INVALID si el token no vale (falso, caducado,
-            ya usado, de otro dominio o de otro formulario). Ninguno de los dos gasta intento ni comprueba la contraseña,
-            y son iguales exista o no el email. Si no hace falta, captchaToken se ignora'
+            y CAPTCHA_INVALID si el token no vale (falso, caducado, ya usado, de otro dominio o de otro formulario). Ninguno
+            de los dos gasta intento ni comprueba la contraseña, y son iguales exista o no el email. Si no hace falta, captchaToken
+            se ignora'
           content:
             application/json:
               schema:
@@ -2761,6 +2977,50 @@ paths:
       security:
       - cookieAuth: []
       - bearerAuth: []
+  /api/series/{id}/rating:
+    get:
+      tags:
+      - series-controller
+      summary: Obtiene las valoraciones de una serie
+      description: Devuelve la nota media de la serie (de 1 a 5 estrellas, redondeada a un decimal; null si nadie la ha valorado),
+        cuántos usuarios la han valorado y la nota que le ha puesto el usuario autenticado (null si no la ha valorado). Nunca
+        muestra la nota de otro usuario. Una serie sin episodios responde 404, igual que una inexistente.
+      operationId: getSeriesRating
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Valoraciones obtenidas correctamente
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/TitleRatingResponse'
+        '400':
+          description: El id no es un número entero válido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: El usuario no está autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: La serie no existe o no tiene episodios
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - cookieAuth: []
+      - bearerAuth: []
   /api/series/search:
     get:
       tags:
@@ -2892,6 +3152,50 @@ paths:
                   $ref: '#/components/schemas/MovieResponse'
         '400':
           description: El límite no es un número entero entre 1 y 24, o el id no es un número entero válido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: El usuario no está autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Película no encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - cookieAuth: []
+      - bearerAuth: []
+  /api/movies/{id}/rating:
+    get:
+      tags:
+      - movie-controller
+      summary: Obtiene las valoraciones de una película
+      description: Devuelve la nota media de la película (de 1 a 5 estrellas, redondeada a un decimal; null si nadie la ha
+        valorado), cuántos usuarios la han valorado y la nota que le ha puesto el usuario autenticado (null si no la ha valorado).
+        Nunca muestra la nota de otro usuario.
+      operationId: getMovieRating
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Valoraciones obtenidas correctamente
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/TitleRatingResponse'
+        '400':
+          description: El id no es un número entero válido
           content:
             application/json:
               schema:
@@ -3270,6 +3574,41 @@ paths:
       - bearerAuth: []
 components:
   schemas:
+    RatingRequest:
+      type: object
+      properties:
+        rating:
+          type: integer
+          format: int32
+          description: Nota de 1 a 5 estrellas, número entero (sin medias estrellas)
+          example: 4
+          maximum: 5
+          minimum: 1
+      required:
+      - rating
+    TitleRatingResponse:
+      type: object
+      properties:
+        average:
+          type:
+          - number
+          - 'null'
+          description: 'Nota media de todos los usuarios, de 1.0 a 5.0, redondeada a un decimal (la mitad hacia arriba: 4,
+            4 y 5 dan 4.3; 4 y 5 dan 4.5). null si nadie lo ha valorado (count = 0)'
+          example: 4.3
+        count:
+          type: integer
+          format: int64
+          description: Número de usuarios que lo han valorado
+          example: 3
+        userRating:
+          type:
+          - integer
+          - 'null'
+          format: int32
+          description: Nota que le ha puesto el usuario autenticado (de 1 a 5), o null si no lo ha valorado. Nunca es la de
+            otro usuario
+          example: 4
     WatchProgressRequest:
       type: object
       properties:

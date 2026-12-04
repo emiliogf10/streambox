@@ -45,7 +45,9 @@ import com.emilio.streambox.migration.UserAvatarSchemaCases;
  * subtítulos y la fecha de «visto» ({@code finished_at}) en {@code V15}, cuyo
  * relleno de los progresos existentes se prueba en
  * {@code migration.WatchedAtMigrationH2Test}; la imagen de cabecera
- * ({@code backdrop_url}) y la imagen del episodio en {@code V16}).
+ * ({@code backdrop_url}) y la imagen del episodio en {@code V16}; las
+ * valoraciones de 1 a 5 estrellas en {@code V17}, cuyas consultas se prueban
+ * en {@code repository.RatingRepositoryIntegrationTest}).
  * El movimiento de datos de la {@code V6} se prueba aparte, partiendo de una
  * base en {@code V5}: {@code migration.TrailerUrlMigrationH2Test} y su gemelo
  * de PostgreSQL.
@@ -1507,6 +1509,150 @@ class FlywaySchemaIntegrationTest {
                 assertRejectedBy((String) target[2], () -> jdbc.update(update, invalid, target[3]));
             }
         }
+    }
+
+    // --- V17: valoraciones de 1 a 5 estrellas (user_movie_ratings y user_series_ratings) ---
+
+    @Test
+    void v17EstaAplicadaEnLaTablaDeHistorial() {
+        Integer applied = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM \"flyway_schema_history\" WHERE \"version\" = '17' AND \"success\" = TRUE",
+                Integer.class);
+
+        assertEquals(1, applied);
+    }
+
+    /**
+     * Columnas de las dos tablas de la V17 (todas obligatorias; nota
+     * {@code SMALLINT} y fechas con zona), sus claves primarias
+     * {@code (user_id, <título>_id)} y su índice {@code (<título>_id, rating)}
+     * (resumen del título y cascada al borrarlo).
+     */
+    @Test
+    void lasTablasDeValoracionesTienenSusColumnasClavesPrimariasEIndices() {
+        assertEquals(Map.of(
+                "user_id", "BIGINT NOT NULL",
+                "movie_id", "BIGINT NOT NULL",
+                "rating", "SMALLINT NOT NULL",
+                "created_at", "TIMESTAMP WITH TIME ZONE NOT NULL",
+                "updated_at", "TIMESTAMP WITH TIME ZONE NOT NULL"), columnsOf("user_movie_ratings"));
+        assertEquals(Map.of(
+                "user_id", "BIGINT NOT NULL",
+                "series_id", "BIGINT NOT NULL",
+                "rating", "SMALLINT NOT NULL",
+                "created_at", "TIMESTAMP WITH TIME ZONE NOT NULL",
+                "updated_at", "TIMESTAMP WITH TIME ZONE NOT NULL"), columnsOf("user_series_ratings"));
+        assertEquals(List.of("user_id", "movie_id"), keyColumns("pk_user_movie_ratings"));
+        assertEquals(List.of("user_id", "series_id"), keyColumns("pk_user_series_ratings"));
+        assertEquals(List.of("movie_id ASC", "rating ASC"), indexColumns("idx_movie_ratings_movie_rating"));
+        assertEquals(List.of("series_id ASC", "rating ASC"), indexColumns("idx_series_ratings_series_rating"));
+    }
+
+    /** Las cuatro claves foráneas de la V17 borran en cascada. */
+    @Test
+    void lasClavesForaneasDeLasValoracionesBorranEnCascada() {
+        java.util.Map<String, String> rules = new java.util.HashMap<>();
+        jdbc.queryForList("SELECT LOWER(CONSTRAINT_NAME) AS NAME, DELETE_RULE AS RULE"
+                        + " FROM INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS")
+                .forEach(r -> rules.put((String) r.get("NAME"), (String) r.get("RULE")));
+
+        assertEquals("CASCADE", rules.get("fk_movie_ratings_user"));
+        assertEquals("CASCADE", rules.get("fk_movie_ratings_movie"));
+        assertEquals("CASCADE", rules.get("fk_series_ratings_user"));
+        assertEquals("CASCADE", rules.get("fk_series_ratings_series"));
+    }
+
+    /**
+     * Borrar una película o una serie borra sus valoraciones y nada más;
+     * borrar un usuario borra las suyas y ninguna de otro usuario.
+     */
+    @Test
+    void borrarUnTituloOUnUsuarioBorraSusValoracionesYNadaMas() {
+        long ana = insertUser("valora_ana");
+        long bea = insertUser("valora_bea");
+        long kept = insertMovie("Valorada se queda", 2000);
+        long doomed = insertMovie("Valorada se borra", 2000);
+        long keptSeries = insertSeries("Valorada se queda", 2010, null);
+        long doomedSeries = insertSeries("Valorada se borra", 2010, null);
+        for (long user : new long[] { ana, bea }) {
+            insertRating("user_movie_ratings", "movie_id", user, kept, 4, T0, T0);
+            insertRating("user_movie_ratings", "movie_id", user, doomed, 4, T0, T0);
+            insertRating("user_series_ratings", "series_id", user, keptSeries, 3, T0, T0);
+            insertRating("user_series_ratings", "series_id", user, doomedSeries, 3, T0, T0);
+        }
+
+        jdbc.update("DELETE FROM movies WHERE id = ?", doomed);
+        jdbc.update("DELETE FROM series WHERE id = ?", doomedSeries);
+
+        assertEquals(0, countWhere("user_movie_ratings", "movie_id", doomed));
+        assertEquals(2, countWhere("user_movie_ratings", "movie_id", kept));
+        assertEquals(0, countWhere("user_series_ratings", "series_id", doomedSeries));
+        assertEquals(2, countWhere("user_series_ratings", "series_id", keptSeries));
+
+        jdbc.update("DELETE FROM users WHERE id = ?", ana);
+
+        assertEquals(0, countWhere("user_movie_ratings", "user_id", ana));
+        assertEquals(0, countWhere("user_series_ratings", "user_id", ana));
+        assertEquals(1, countWhere("user_movie_ratings", "user_id", bea));
+        assertEquals(1, countWhere("user_series_ratings", "user_id", bea));
+    }
+
+    /**
+     * Restricciones de la V17 con un {@code INSERT} directo (sin pasar por el
+     * repositorio, que ya rechaza las notas fuera de rango antes): nota 0, 6 o
+     * negativa ({@code ck_*_ratings_rating}), {@code updated_at} anterior a
+     * {@code created_at} ({@code ck_*_ratings_created_at_not_after_updated_at}),
+     * fila repetida (clave primaria), título o usuario inexistentes (clave
+     * foránea) y nota o fechas nulas. Los límites (1, 5 y las dos fechas
+     * iguales) sí se admiten.
+     */
+    @Test
+    void laBaseDeDatosRechazaValoracionesImposiblesDuplicadasOHuerfanas() {
+        long userId = insertUser("valora");
+        for (String[] table : new String[][] { { "user_movie_ratings", "movie_id", "movie" },
+                { "user_series_ratings", "series_id", "series" } }) {
+            java.util.function.LongSupplier title = () -> "movie".equals(table[2])
+                    ? insertMovie("Valorada " + java.util.UUID.randomUUID(), 2000)
+                    : insertSeries("Valorada " + java.util.UUID.randomUUID(), 2010, null);
+            long one = title.getAsLong();
+            long five = title.getAsLong();
+            long other = title.getAsLong();
+            insertRating(table[0], table[1], userId, one, 1, T0, T0);
+            insertRating(table[0], table[1], userId, five, 5, T0, T0.plusDays(1));
+
+            for (int invalid : new int[] { 0, 6, -1 }) {
+                assertRejectedBy("ck_" + table[2] + "_ratings_rating",
+                        () -> insertRating(table[0], table[1], userId, other, invalid, T0, T0));
+            }
+            assertRejectedBy("ck_" + table[2] + "_ratings_rating",
+                    () -> jdbc.update("UPDATE " + table[0] + " SET rating = 6 WHERE " + table[1] + " = ?", one));
+            assertRejectedBy("ck_" + table[2] + "_ratings_created_at_not_after_updated_at",
+                    () -> insertRating(table[0], table[1], userId, other, 3, T0, T0.minusNanos(1_000)));
+            assertRejectedBy("ck_" + table[2] + "_ratings_created_at_not_after_updated_at",
+                    () -> jdbc.update("UPDATE " + table[0] + " SET updated_at = ? WHERE " + table[1] + " = ?",
+                            T0.minusDays(1), one));
+            assertThrows(DataIntegrityViolationException.class,
+                    () -> insertRating(table[0], table[1], userId, one, 2, T0, T0));
+            assertThrows(DataIntegrityViolationException.class,
+                    () -> insertRating(table[0], table[1], userId, Long.MAX_VALUE, 2, T0, T0));
+            assertThrows(DataIntegrityViolationException.class,
+                    () -> insertRating(table[0], table[1], Long.MAX_VALUE, other, 2, T0, T0));
+            assertThrows(DataIntegrityViolationException.class,
+                    () -> jdbc.update("INSERT INTO " + table[0] + " (user_id, " + table[1]
+                            + ", rating, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)", userId, other, T0, T0));
+            assertThrows(DataIntegrityViolationException.class,
+                    () -> insertRating(table[0], table[1], userId, other, 2, null, T0));
+            assertThrows(DataIntegrityViolationException.class,
+                    () -> insertRating(table[0], table[1], userId, other, 2, T0, null));
+            assertEquals(2, count(table[0]));
+        }
+    }
+
+    private void insertRating(String table, String titleColumn, long userId, long titleId, int rating,
+            OffsetDateTime createdAt, OffsetDateTime updatedAt) {
+        jdbc.update("INSERT INTO " + table + " (user_id, " + titleColumn
+                + ", rating, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+                userId, titleId, rating, createdAt, updatedAt);
     }
 
     // --- Utilidades ---

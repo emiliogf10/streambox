@@ -98,9 +98,9 @@ describe('SimilarMoviesRow: con similares', () => {
     expect(cards[0]).toHaveAccessibleName('Gravity 2013 · 1h 31m');
     expect(callsTo(SIMILAR_URL)).toBe(1);
 
-    // Jerarquía: el título, la ficha y después la fila.
+    // Jerarquía: el título, la ficha, las valoraciones (bajo la ficha) y después la fila.
     const headings = screen.getAllByRole('heading').map((heading) => `${heading.tagName}:${heading.textContent}`);
-    expect(headings).toEqual(['H1:Interstellar', 'H2:Ficha', 'H2:Películas similares']);
+    expect(headings).toEqual(['H1:Interstellar', 'H2:Ficha', 'H2:Valoraciones', 'H2:Películas similares']);
   });
 
   it('mientras llegan: la silueta de una fila, anunciada como «Cargando películas similares...»', async () => {

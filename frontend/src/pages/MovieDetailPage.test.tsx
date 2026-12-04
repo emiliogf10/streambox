@@ -21,6 +21,7 @@ import {
   errorResponse,
   jsonResponse,
   makeMovie,
+  makeTitleRating,
   makeUser,
   noContentResponse,
   renderWithProviders,
@@ -234,12 +235,12 @@ describe('MovieDetailPage: ficha', () => {
    * (la navegación por encabezados no salta niveles ni encuentra la ficha antes
    * que el título), y el `<dl>` solo contiene grupos `<div>` con un `<dt>` y un `<dd>`.
    */
-  it('jerarquía de encabezados: un solo h1 (el título) y después el h2 «Ficha»; el <dl> está bien formado', async () => {
+  it('jerarquía de encabezados: un solo h1 (el título) y después los h2 «Ficha» y «Valoraciones»; el <dl> está bien formado', async () => {
     renderDetail();
 
     const sheet = await screen.findByRole('region', { name: 'Ficha' });
     const headings = screen.getAllByRole('heading').map((heading) => `${heading.tagName}:${heading.textContent}`);
-    expect(headings).toEqual(['H1:Interstellar', 'H2:Ficha']);
+    expect(headings).toEqual(['H1:Interstellar', 'H2:Ficha', 'H2:Valoraciones']);
 
     const dl = sheet.querySelector('dl');
     expect(dl).not.toBeNull();
@@ -268,6 +269,33 @@ describe('MovieDetailPage: ficha', () => {
       'En el catálogo desde',
     ]);
     expect(within(sheet).getAllByRole('link')).toHaveLength(2);
+  });
+});
+
+/**
+ * Valoraciones de 1 a 5 estrellas: van bajo la ficha (son un dato del título),
+ * piden las de ESTA película y son iguales para USER y ADMIN (los dos pueden
+ * valorar). El detalle de la sección está en `TitleRatingSection.test.tsx`.
+ */
+describe('MovieDetailPage: valoraciones', () => {
+  it.each([
+    ['un usuario', {}],
+    ['un administrador', AS_ADMIN],
+  ])('para %s: la nota media y «Tu valoración», justo después de la ficha', async (_role, extra) => {
+    renderDetail('/peliculas/7', () => jsonResponse(movie), {
+      ...extra,
+      'GET /api/movies/7/rating': () => jsonResponse(makeTitleRating({ average: 4.2, count: 12, userRating: 4 })),
+    });
+
+    const section = await screen.findByRole('region', { name: 'Valoraciones' });
+    expect(await within(section).findByText('4,2')).toBeInTheDocument();
+    expect(section).toHaveTextContent('4,2 de 5 · 12 valoraciones');
+    expect(within(section).getByRole('radio', { name: '4 estrellas' })).toBeChecked();
+    expect(within(section).getByRole('button', { name: 'Quitar mi valoración' })).toBeInTheDocument();
+    const sheet = screen.getByRole('region', { name: 'Ficha' });
+    expect(sheet.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // «Me gusta» sigue en la cabecera: las estrellas no lo sustituyen.
+    expect(screen.getByRole('button', { name: /^Me gusta\s*—\s*Interstellar$/ })).toBeInTheDocument();
   });
 });
 

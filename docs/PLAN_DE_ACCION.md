@@ -37,9 +37,9 @@
 
 | Suite | Tests | Notas |
 | :--- | ---: | :--- |
-| Backend (JUnit) | **5226** con Docker (2026-11-30, tras el CAPTCHA) | Sin omitidos ni fallos. Antes: 5129 con Docker (2026-11-28, tras «Series similares»); 4575 con Docker (2026-11-24, tras la V15). Tras la revisión de `qa` (+89 de paridad, sin SQL nuevo): **4446 sin Docker** (397 de PostgreSQL omitidos), 0 fallos (2026-11-25). Tras el catálogo de demostración: **4460 sin Docker** (404 omitidos), 0 fallos. Tras la V16 (imágenes de fondo y de episodio, 2026-11-28): **4828 sin Docker** (410 omitidos), 0 fallos; los de PostgreSQL de la V16 pasaron después con Docker |
-| Frontend (Vitest) | **2526** | |
-| E2E (Playwright) | **276** | Más 24 de capturas que solo corren a petición. La batería tarda ~10 min. Desde el 2026-11-16 también pasan todos en el contenedor de Claude (ver [2.10](#210-tests-herramientas-y-notas-informativas)) |
+| Backend (JUnit) | **5360** con Docker (2026-12-04, tras las valoraciones) | Sin omitidos ni fallos. Antes: 5226 con Docker (2026-11-30, tras el CAPTCHA); 5129 con Docker (2026-11-28, tras «Series similares»); 4575 con Docker (2026-11-24, tras la V15). Tras la revisión de `qa` (+89 de paridad, sin SQL nuevo): **4446 sin Docker** (397 de PostgreSQL omitidos), 0 fallos (2026-11-25). Tras el catálogo de demostración: **4460 sin Docker** (404 omitidos), 0 fallos. Tras la V16 (imágenes de fondo y de episodio, 2026-11-28): **4828 sin Docker** (410 omitidos), 0 fallos; los de PostgreSQL de la V16 pasaron después con Docker |
+| Frontend (Vitest) | **2573** | |
+| E2E (Playwright) | **282** | Más 24 de capturas que solo corren a petición. La batería tarda ~10 min. Desde el 2026-11-16 también pasan todos en el contenedor de Claude (ver [2.10](#210-tests-herramientas-y-notas-informativas)) |
 
 Todos en verde en la máquina del autor.
 
@@ -66,7 +66,6 @@ Acordado con el autor el 2026-10-14. **Requisito transversal: la app tiene que v
 | :--- | :--- | :--- |
 | Revisión visual humana | Media | [2.3](#23-revisión-visual-humana-del-frontend) |
 | CORS y cabeceras por perfil (S12) | Media | [2.5](#25-seguridad) |
-| Valoraciones de 1 a 5 estrellas con nota media (películas y series; decidir antes cómo convive con el «me gusta») | Media | [2.9](#29-funcionalidades-nuevas) |
 | Carrera del listado de series (una serie que pierde su último episodio puede salir con 0 episodios) | Baja | [2.7](#27-base-de-datos) |
 | `limit_req` en nginx para las rutas autenticadas (progreso, «me gusta», favoritos: hoy sin límite propio; punto 11 de seguridad) | Baja | [2.5](#25-seguridad) |
 | Retoques pequeños: tamaño mínimo de los subtítulos a 375 px, año junto al título en «Vistos recientemente», normalización del email centralizada, E2E de dos pestañas | Baja | [2.6](#26-backend-y-api), [2.9](#29-funcionalidades-nuevas), [2.10](#210-tests-herramientas-y-notas-informativas) |
@@ -143,7 +142,7 @@ Un agente ya revisó capturas a 375, 768 y 1280 px (a 768 px la barra con «Pel�
 | 8 | Bloquear la manipulación de campos | ✅ | DTOs `record` con solo los campos permitidos (sin *mass assignment*); el registro crea siempre `USER`; `PATCH /api/users/me` rechaza `email`, `role` y `password`; decimales en enteros → 400 |
 | 9 | Proteger las cookies de sesión | 🟡 | `HttpOnly`, `SameSite=Strict`, `Path` restringido (`/api` y `/api/auth`), vida corta y *refresh* rotatorio. **Falta:** `Secure` está a `false` por defecto en `docker-compose.yml` (falla abierto si se pone TLS delante) y HSTS (notas de la auditoría 2, abajo) |
 | 10 | Hashear contraseñas | ✅ | BCrypt (coste 10) con `PasswordPolicy` y límite de 72 bytes |
-| 11 | Rate limiting | 🟡 | Por IP en login, registro y refresh; bloqueo de cuenta con «IP conocida»; intentos del cambio de contraseña. **Falta:** límite para el tráfico autenticado y `limit_req` en nginx (notas de la auditoría 1); contadores en memoria (por réplica) |
+| 11 | Rate limiting | 🟡 | Por IP en login, registro y refresh; bloqueo de cuenta con «IP conocida»; intentos del cambio de contraseña. **Falta:** límite para el tráfico autenticado y `limit_req` en nginx (notas de la auditoría 1), ahora también para las valoraciones (BAJA-1 de `security`, 2026-12-04: alternar 1 y 5 sin parar no infla la media, pero deja tuplas muertas porque `rating` está en el índice); contadores en memoria (por réplica) |
 | 12 | Protección contra bots | ✅ | **Hecho el 2026-11-30:** Cloudflare Turnstile en el registro (siempre) y en el login con señales de ataque (3 fallos de la cuenta, 10 de la IP o 100 globales en 15 min), validado en el backend con `siteverify` antes de crear la cuenta o de mirar la contraseña; falla cerrado (503). Activado por defecto en `prod`; en compose, con `docker-compose.captcha.yml`. Ver el [historial](#4-historial-de-trabajos) y el cap. 11.4 del manual |
 | 13 | Parametrizar consultas | ✅ | JPQL y SQL nativo con parámetros con nombre; desde el 2026-10-14 la búsqueda por título (`TitleSearch`) también envía el texto como **parámetro enlazado** (`HibernateCriteriaBuilder.value`) y no como literal: antes, un carácter nulo (`%00`) daba 500 y rompía una conexión del pool en PostgreSQL. Además, el parámetro `title` se valida (≤150 caracteres, sin caracteres de control → 400) |
 | 14 | Validar las entradas | ✅ | Bean Validation en todos los DTOs, `PasswordPolicy`, `@HttpsUrl`, solo JSON (YAML/formulario/multipart → 415), máximos de tamaño. Desde el 2026-10-15: email ≤100 en registro y login (también tras pasarlo a minúsculas), `genreIds` sin `null` (antes 500), **sin conversión automática de escalares** (`StrictJsonScalarsConfig`: un número en un campo de texto → 400 `MALFORMED_REQUEST`) y mensajes en español iguales a los del frontend |
@@ -348,7 +347,14 @@ Un agente ya revisó capturas a 375, 768 y 1280 px (a 768 px la barra con «Pel�
   - ✅ ~~**Progreso de visionado / «Seguir viendo»**~~ — **hecho el 2026-11-22** (ver «Reproductor integrado» arriba).
   - **Episodios favoritos** sueltos.
   - ✅ ~~**Tráileres**, y una imagen horizontal `backdropUrl` para el banner~~ — tráileres hechos el 2026-10-16 y `backdropUrl` el 2026-11-28.
-  - **Valoraciones**: estrellas de 1 a 5 y nota media, para películas y series (propuesta del 2026-11-28: `database` + `backend` + `security` + `frontend` + `qa`; migración con *upsert*, nota media sin N+1 y estrellas accesibles). **Decisión tuya antes de empezar:** si sustituyen al corazón de «me gusta» (que alimenta las recomendaciones) o conviven con él.
+  - ✅ ~~**Valoraciones**~~ — **hechas el 2026-12-04** (V17; conviven con el «me gusta»; ver el [historial](#4-historial-de-trabajos) y el cap. 14.10 del manual). Queda opcional:
+    - **Aviso que tapa el foco** (BAJA-UI-1 de `qa`, `frontend`): en una serie, desde `lg`, tras «Guardar valoración» y un Tab, el aviso de la esquina inferior derecha tapa casi todo «Quitar mi valoración» (cumple WCAG 2.4.11 AA, no 2.4.12 AAA). No es propio de las valoraciones: afecta a cualquier control al pie de la columna derecha. Arreglo: `scroll-padding-bottom` con la altura de la región de avisos mientras haya alguno, o reubicarlos en `lg`.
+    - **Asociación explícita `for`/`id`** de cada estrella con su radio (INFO-A de `qa`; hoy el radio va dentro de su `<label>`, válido, pero la guía de accesibilidad prefiere la explícita para el control por voz).
+    - **«Tus valoraciones» en el perfil** (`database` + `backend` + `frontend`): necesitaría el índice `(user_id, updated_at)` y su consulta.
+    - **Nota media en las tarjetas o en los listados:** hoy solo en la página de cada título, para no añadir consultas agregadas a cada página.
+    - **Un mínimo de votos para mostrar la media** («Aún pocas valoraciones»): decisión de producto, por calidad estadística; no protege la nota individual (ver el cap. 14.10).
+    - **Colección de Postman** (`docs/api/postman/`): no incluye las seis operaciones nuevas.
+    - **A mano:** el flujo con un lector de pantalla real (NVDA): al quitar la nota debe leerse la línea de estado sin que el aviso la tape.
 - ✅ ~~**Editar perfil**~~ — **hecho el 2026-10-09** (ver el [historial](#4-historial-de-trabajos)): cambiar nombre, cambiar contraseña y cerrar sesión en todos los dispositivos. El email no se puede cambiar (decisión del autor).
 - ✅ ~~**Icono de perfil personalizable**~~ — **opción 1 hecha el 2026-10-17** (ver el [historial](#4-historial-de-trabajos)); la opción 2 (subir foto) sigue pendiente. Diseño original: *Media · MEDIA* (`database` + `backend` + `security` + `frontend`). Petición del autor (2026-10-16). Hoy el avatar es un círculo con la inicial del nombre (`avatarInitial` en `lib/profile.ts`), en `/perfil` y en el menú de usuario. Dos caminos, de menos a más:
   1. **Recomendado para empezar: elegir entre avatares predefinidos** (como los perfiles de Netflix): un conjunto de iconos o ilustraciones propias en `public/avatars/` (licencia libre y comprobada), y el usuario elige uno en «Editar perfil». En la BD solo se guarda la **clave** del avatar (columna `users.avatar` con una migración nueva y un `CHECK` o lista blanca en el backend), vía `PATCH /api/users/me` (id del token, sin IDOR). Sin subida de archivos: no hay que reactivar multipart, ni almacenar imágenes, ni validar contenido; la CSP no cambia.
@@ -513,6 +519,18 @@ Hecha con el equipo de agentes (`qa`, `database`, `backend`, `frontend`).
 ## 4. Historial de trabajos
 
 Trabajos fuera de las tareas numeradas, **del más reciente al más antiguo**.
+
+### 2026-12-04 · Valoraciones de 1 a 5 estrellas (V17)
+
+- **Por qué:** era la funcionalidad más visible que quedaba en el plan. **Decisión:** las estrellas **conviven** con el «me gusta» (valor por defecto propuesto por el orquestador): el corazón sigue alimentando las recomendaciones, que ya funcionaban y estaban probadas, y las estrellas añaden una nota media pública. Sustituirlo habría exigido migrar los «me gusta» y reescribir `GenreBasedRecommender`.
+- **`database`:** `V17__user_ratings.sql` (`user_movie_ratings`, `user_series_ratings`: PK usuario+título, `CHECK` 1–5 y de fechas, cascadas, índice `(título, rating)`) y `repository/RatingRepository` con `JdbcClient` (*upsert* `UPDATE` + `INSERT … ON CONFLICT DO NOTHING` con reintento; resumen con `COUNT`/`SUM`, **sin `AVG`, que en H2 trunca un `SMALLINT`**). Carreras reales en PostgreSQL: inserciones simultáneas acaban en una fila y 16 votos a la vez dan un resumen exacto.
+- **`backend`:** `GET /api/{movies|series}/{id}/rating` y `PUT`/`DELETE /api/users/me/ratings/{movies|series}/{id}`, todos con `{average, count, userRating}` (media `HALF_UP` a un decimal con `BigDecimal`; `null` sin votos; `userRating` del token). Series ocultas: el mismo 404 en las seis operaciones. `openapi.yaml` regenerado (74 operaciones en 51 rutas). Sin reglas nuevas en `SecurityConfig`.
+- **`frontend`:** `components/TitleRatingSection.tsx`, `hooks/useTitleRating.ts`, `lib/ratings.ts`, en la página de película (bajo «Ficha») y de serie (columna lateral). Radios nativos en un `<fieldset>`; **se guarda con «Guardar valoración»** (las flechas del teclado mandarían varios `PUT`); sin optimismo.
+- **`security`** (solo lectura): sin críticos, altos ni medios. BAJA-1 (sin límite de frecuencia: al punto 11) y BAJA-2 (con pocos votos se deduce la nota individual: aceptado, inherente a toda media pública; un umbral no protegería).
+- **`qa`** (dos pasadas; la primera se cortó por el límite de la API): **QA-R1** — al quitar la nota con el teclado el foco caía en `<body>`, porque la marca que lo decide se apagaba antes del render (TanStack avisa con `setTimeout(0)` y los tests usan `queueMicrotask`, por eso no lo veían). Arreglado por `frontend` con un test que usa el planificador real (`TitleRatingSection.focusTiming.test.tsx`) y el E2E. Tests de `HEAD`/`OPTIONS`/métodos (INFO-1 de `security`). Comprobado en el navegador a 375, 768, 1280 y 1920 px, con teclado y con dos usuarios. BAJA-UI-1 (un aviso tapa un botón con foco) queda en [2.9](#29-funcionalidades-nuevas).
+- **De paso:** `npm ci` + `npx playwright install chromium` tras la PR #45 (jest-dom 8, Vitest 5.1.1).
+- **Tests:** backend **5360 con Docker**, 0 fallos, 0 omitidos; Vitest **2573**; E2E **282** (+24 omitidos); `build` y `lint` limpios.
+- **Pendiente:** opcionales en [2.9](#29-funcionalidades-nuevas). **Al arrancar tu app, Flyway aplica la V17 a Supabase** (solo crea dos tablas vacías; el *callback* las cierra a la API pública).
 
 ### 2026-11-30 · Migración a Jackson 3 (desbloquea la PR #43 de Dependabot)
 

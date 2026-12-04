@@ -134,6 +134,23 @@ export const queryKeys = {
     list: (limit: number) => ['recommendations', { limit }] as const,
   },
   /**
+   * Valoraciones de un título (`GET /api/{movies|series}/{id}/rating`): la nota
+   * media, cuántas valoraciones hay y la nota del usuario de la sesión. El tipo
+   * va en la clave porque la película 3 y la serie 3 son títulos distintos.
+   *
+   * Raíz propia (y no colgada de `movies`/`series`): editar un título en el panel
+   * no cambia sus notas, así que {@link keysAffectedBy} no la toca. Si el título
+   * se borra (o la serie se queda sin episodios), su página pasa a «no
+   * encontrada» y esta entrada deja de usarse. Lleva un dato PERSONAL
+   * (`userRating`): la borra el `queryClient.clear()` de cada cambio de sesión.
+   * Tras poner o quitar la nota, la respuesta del servidor sustituye a esta
+   * entrada sin volver a pedirla (`useTitleRating`).
+   */
+  ratings: {
+    all: ['ratings'] as const,
+    title: (kind: 'movie' | 'series', id: number) => ['ratings', kind, id] as const,
+  },
+  /**
    * Progreso de visionado del usuario de la sesión y «Seguir viendo»
    * (`/api/users/me/progress/...` y `/api/users/me/continue-watching`), todo
    * bajo una raíz. Dato PERSONAL: lo borra el `queryClient.clear()` de cada

@@ -5,6 +5,7 @@ import java.util.Set;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,8 +21,11 @@ import org.springframework.web.bind.annotation.RestController;
 import com.emilio.streambox.dto.MoviePageResponse;
 import com.emilio.streambox.dto.MovieRequest;
 import com.emilio.streambox.dto.MovieResponse;
+import com.emilio.streambox.dto.TitleRatingResponse;
 import com.emilio.streambox.exception.InvalidParameterException;
+import com.emilio.streambox.security.AuthenticatedUser;
 import com.emilio.streambox.service.MovieService;
+import com.emilio.streambox.service.RatingService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -98,14 +102,17 @@ public class MovieController {
             + TitleSearchParameter.MAX_LENGTH + " caracteres y sin caracteres de control (si no, 400)";
 
     private final MovieService movieService;
+    private final RatingService ratingService;
 
     /**
      * Crea el controlador de películas.
      *
-     * @param movieService servicio con la lógica del catálogo
+     * @param movieService  servicio con la lógica del catálogo
+     * @param ratingService servicio de las valoraciones (la nota media de cada película)
      */
-    public MovieController(MovieService movieService) {
+    public MovieController(MovieService movieService, RatingService ratingService) {
         this.movieService = movieService;
+        this.ratingService = ratingService;
     }
 
     /**
@@ -192,6 +199,40 @@ public class MovieController {
             @Max(value = MovieService.MAX_SIMILAR_LIMIT, message = "El límite máximo es 24") int limit) {
 
         return movieService.getSimilarMovies(id, limit);
+    }
+
+    /**
+     * Obtiene las valoraciones de una película: la nota media de todos, cuántos
+     * la han valorado y la nota del usuario autenticado.
+     *
+     * <p>
+     * Está en el catálogo (y no bajo {@code /api/users/me}) porque la media es
+     * del título, igual para todos; solo {@code userRating} es personal, y sale
+     * del token, nunca de la URL. Poner y quitar la nota propia está en
+     * {@link RatingController}. Queda cubierto por la regla de lectura
+     * autenticada de {@code /api/movies/**} de {@code SecurityConfig}.
+     * </p>
+     *
+     * @param id        identificador de la película
+     * @param principal usuario autenticado
+     * @return media (o {@code null}), recuento y nota propia (o {@code null})
+     */
+    @GetMapping("/{id}/rating")
+    @Operation(summary = "Obtiene las valoraciones de una película", description = "Devuelve la nota media de la "
+            + "película (de 1 a 5 estrellas, redondeada a un decimal; null si nadie la ha valorado), cuántos "
+            + "usuarios la han valorado y la nota que le ha puesto el usuario autenticado (null si no la ha "
+            + "valorado). Nunca muestra la nota de otro usuario.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Valoraciones obtenidas correctamente"),
+            @ApiResponse(responseCode = "400", description = "El id no es un número entero válido"),
+            @ApiResponse(responseCode = "401", description = "El usuario no está autenticado"),
+            @ApiResponse(responseCode = "404", description = "Película no encontrada")
+    })
+    public TitleRatingResponse getMovieRating(
+            @PathVariable Long id,
+            @AuthenticationPrincipal AuthenticatedUser principal) {
+
+        return ratingService.getMovieRating(principal.id(), id);
     }
 
     /**

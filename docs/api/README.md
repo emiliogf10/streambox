@@ -2,7 +2,7 @@
 
 | Archivo | Para qué sirve |
 | :--- | :--- |
-| [`openapi.yaml`](openapi.yaml) | Especificación OpenAPI 3.1 de todos los endpoints (66 operaciones en 45 rutas), con sus DTOs, códigos de error y seguridad. Se puede importar en Postman, Insomnia, Swagger Editor, etc. |
+| [`openapi.yaml`](openapi.yaml) | Especificación OpenAPI 3.1 de todos los endpoints (74 operaciones en 51 rutas), con sus DTOs, códigos de error y seguridad. Se puede importar en Postman, Insomnia, Swagger Editor, etc. |
 | [`postman/streambox.postman_collection.json`](postman/streambox.postman_collection.json) | Colección de Postman (formato v2.1) con 170 peticiones y 355 aserciones, organizadas en 12 carpetas. |
 | [`postman/streambox-local.postman_environment.json`](postman/streambox-local.postman_environment.json) | Entorno `StreamBox - Local` (`baseUrl = http://localhost:8080`). |
 

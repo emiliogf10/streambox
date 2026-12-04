@@ -44,6 +44,9 @@ const ENTRIES: Record<string, QueryKey> = {
   cifrasVisto: queryKeys.progress.stats,
   // Ningún cambio del catálogo la invalida (solo cambia al reiniciar el servidor): no sale en ninguna lista.
   configCaptcha: queryKeys.captcha.config,
+  // Tampoco las valoraciones: editar un título no cambia sus notas (y uno borrado pasa a «no encontrado»).
+  valoracionPelicula: queryKeys.ratings.title('movie', 5),
+  valoracionSerie: queryKeys.ratings.title('series', 3),
 };
 
 /** Nombres de las entradas que quedan invalidadas tras `change`. */

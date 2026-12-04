@@ -34,7 +34,7 @@ import jakarta.persistence.EntityManagerFactory;
  *
  * <p>
  * Que el contexto de Spring arranque ya demuestra dos cosas: que todas las
- * migraciones ({@code V1}..{@code V16}) se aplican en PostgreSQL desde cero y que Hibernate
+ * migraciones ({@code V1}..{@code V17}) se aplican en PostgreSQL desde cero y que Hibernate
  * ({@code ddl-auto=validate}) acepta las entidades contra ese esquema. Aquí se
  * comprueba además lo que H2 no puede garantizar: los tipos reales del catálogo
  * del sistema ({@code information_schema}, {@code pg_catalog}), las políticas de
@@ -80,7 +80,7 @@ class PostgresSchemaIntegrationTest extends PostgresIntegrationTestSupport {
     // ------------------------------------------------------------------
 
     /**
-     * En una base de datos vacía Flyway aplica exactamente V1, V2, V3, V4, la V5 de PostgreSQL, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15 y V16 (sin
+     * En una base de datos vacía Flyway aplica exactamente V1, V2, V3, V4, la V5 de PostgreSQL, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16 y V17 (sin
      * fila de baseline: esa solo aparece al adoptar una base existente) y todas
      * terminan bien. Protege contra una migración nueva que falle en PostgreSQL
      * pero no en H2. Al añadir una migración, hay que añadir su versión aquí.
@@ -90,7 +90,7 @@ class PostgresSchemaIntegrationTest extends PostgresIntegrationTestSupport {
         List<Map<String, Object>> history = jdbc.queryForList(
                 "SELECT version, type, success FROM flyway_schema_history ORDER BY installed_rank");
 
-        assertEquals(List.of("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"), history.stream().map(r -> (String) r.get("version")).toList(),
+        assertEquals(List.of("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17"), history.stream().map(r -> (String) r.get("version")).toList(),
                 "historial inesperado: " + history);
         assertTrue(history.stream().allMatch(r -> Boolean.TRUE.equals(r.get("success"))));
         assertTrue(history.stream().allMatch(r -> "SQL".equals(r.get("type"))));
@@ -949,6 +949,121 @@ class PostgresSchemaIntegrationTest extends PostgresIntegrationTestSupport {
                 assertCheck((String) target[2], () -> jdbc.update(update, invalid, target[3]));
             }
         }
+    }
+
+    // ------------------------------------------------------------------
+    // V17: valoraciones de 1 a 5 estrellas (user_movie_ratings y user_series_ratings)
+    // ------------------------------------------------------------------
+
+    /**
+     * Esquema de la V17 tal como lo ve PostgreSQL: tipos reales
+     * ({@code bigint}, {@code smallint}, {@code timestamptz}), todo
+     * obligatorio, las claves primarias {@code (user_id, <título>_id)}, las
+     * cuatro claves foráneas en cascada hacia su tabla, el índice
+     * {@code (<título>_id, rating)} y los cuatro {@code CHECK}. Su
+     * comportamiento (upsert, carreras, resumen, cascadas) se prueba en
+     * {@code PostgresRatingIntegrationTest}.
+     */
+    @Test
+    void lasTablasDeValoracionesTienenElEsquemaEsperado() {
+        Map<String, String> columns = new java.util.TreeMap<>();
+        jdbc.queryForList("SELECT table_name, column_name, data_type, is_nullable"
+                        + " FROM information_schema.columns WHERE table_schema = 'public'"
+                        + " AND table_name IN ('user_movie_ratings', 'user_series_ratings')")
+                .forEach(r -> columns.put(r.get("table_name") + "." + r.get("column_name"), r.get("data_type")
+                        + ("YES".equals(r.get("is_nullable")) ? " NULL" : " NOT NULL")));
+        Map<String, String> expected = new java.util.TreeMap<>();
+        for (String[] table : new String[][] { { "user_movie_ratings", "movie_id" },
+                { "user_series_ratings", "series_id" } }) {
+            expected.put(table[0] + ".user_id", "bigint NOT NULL");
+            expected.put(table[0] + "." + table[1], "bigint NOT NULL");
+            expected.put(table[0] + ".rating", "smallint NOT NULL");
+            expected.put(table[0] + ".created_at", "timestamp with time zone NOT NULL");
+            expected.put(table[0] + ".updated_at", "timestamp with time zone NOT NULL");
+        }
+        assertEquals(expected, columns);
+        assertEquals(List.of("user_id", "movie_id"), primaryKeyColumns("user_movie_ratings"));
+        assertEquals(List.of("user_id", "series_id"), primaryKeyColumns("user_series_ratings"));
+
+        Map<String, String> foreignKeys = new java.util.TreeMap<>();
+        jdbc.queryForList("SELECT conname, confrelid::regclass::text AS target, confdeltype FROM pg_constraint"
+                        + " WHERE contype = 'f' AND conrelid IN"
+                        + " ('public.user_movie_ratings'::regclass, 'public.user_series_ratings'::regclass)")
+                .forEach(r -> foreignKeys.put((String) r.get("conname"), r.get("target") + " " + r.get("confdeltype")));
+        assertEquals(Map.of(
+                "fk_movie_ratings_user", "users c",
+                "fk_movie_ratings_movie", "movies c",
+                "fk_series_ratings_user", "users c",
+                "fk_series_ratings_series", "series c"), foreignKeys, "todas ON DELETE CASCADE");
+
+        Map<String, String> definitions = new java.util.HashMap<>();
+        jdbc.queryForList("SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public'")
+                .forEach(r -> definitions.put((String) r.get("indexname"), (String) r.get("indexdef")));
+        assertIndex(definitions, "idx_movie_ratings_movie_rating",
+                "ON public.user_movie_ratings USING btree (movie_id, rating)");
+        assertIndex(definitions, "idx_series_ratings_series_rating",
+                "ON public.user_series_ratings USING btree (series_id, rating)");
+
+        Set<String> checks = Set.copyOf(jdbc.queryForList(
+                "SELECT conname FROM pg_constraint WHERE contype = 'c' AND connamespace = 'public'::regnamespace",
+                String.class));
+        assertTrue(checks.containsAll(Set.of(
+                "ck_movie_ratings_rating", "ck_movie_ratings_created_at_not_after_updated_at",
+                "ck_series_ratings_rating", "ck_series_ratings_created_at_not_after_updated_at")),
+                "checks: " + checks);
+    }
+
+    /**
+     * Cada restricción de la V17 rechaza lo suyo en PostgreSQL con su código
+     * real: nota fuera de 1..5 y {@code updated_at} anterior a
+     * {@code created_at} ({@code 23514}, con el nombre del {@code CHECK}), fila
+     * repetida ({@code 23505}), título inexistente ({@code 23503}) y nota nula
+     * ({@code 23502}). Los límites (1, 5, fechas iguales) se aceptan y borrar
+     * el usuario, la película o la serie arrastra sus valoraciones.
+     */
+    @Test
+    void laBaseDeDatosRechazaValoracionesInvalidasYBorrarElTituloLasArrastra() {
+        long userId = insertUser("valora", "valora@test.com");
+        long movieId = insertMovie("Valorada", 2000);
+        long seriesId = jdbc.queryForObject("INSERT INTO series (title, description, release_year, image_url,"
+                + " created_at) VALUES ('Serie valorada', 'd', 2010, 'u', now()) RETURNING id", Long.class);
+        Instant t0 = Instant.parse("2026-12-01T20:00:00Z");
+        String movieInsert = "INSERT INTO user_movie_ratings (user_id, movie_id, rating, created_at, updated_at)"
+                + " VALUES (?, ?, ?, ?, ?)";
+        String seriesInsert = "INSERT INTO user_series_ratings (user_id, series_id, rating, created_at, updated_at)"
+                + " VALUES (?, ?, ?, ?, ?)";
+
+        for (int invalid : new int[] { 0, 6, -1 }) {
+            assertCheck("ck_movie_ratings_rating",
+                    () -> jdbc.update(movieInsert, userId, movieId, invalid, utc(t0), utc(t0)));
+            assertCheck("ck_series_ratings_rating",
+                    () -> jdbc.update(seriesInsert, userId, seriesId, invalid, utc(t0), utc(t0)));
+        }
+        assertCheck("ck_movie_ratings_created_at_not_after_updated_at",
+                () -> jdbc.update(movieInsert, userId, movieId, 3, utc(t0), utc(t0.minusNanos(1_000))));
+        assertCheck("ck_series_ratings_created_at_not_after_updated_at",
+                () -> jdbc.update(seriesInsert, userId, seriesId, 3, utc(t0), utc(t0.minusSeconds(1))));
+        assertEquals(FOREIGN_KEY_VIOLATION, sqlState(assertThrows(DataIntegrityViolationException.class,
+                () -> jdbc.update(movieInsert, userId, Long.MAX_VALUE, 3, utc(t0), utc(t0)))));
+        assertEquals(FOREIGN_KEY_VIOLATION, sqlState(assertThrows(DataIntegrityViolationException.class,
+                () -> jdbc.update(seriesInsert, Long.MAX_VALUE, seriesId, 3, utc(t0), utc(t0)))));
+        assertEquals(NOT_NULL_VIOLATION, sqlState(assertThrows(DataIntegrityViolationException.class,
+                () -> jdbc.update("INSERT INTO user_movie_ratings (user_id, movie_id, rating, created_at, updated_at)"
+                        + " VALUES (?, ?, NULL, now(), now())", userId, movieId))));
+
+        jdbc.update(movieInsert, userId, movieId, 1, utc(t0), utc(t0));
+        jdbc.update(seriesInsert, userId, seriesId, 5, utc(t0), utc(t0.plusSeconds(60)));
+        assertEquals(UNIQUE_VIOLATION, sqlState(assertThrows(DataIntegrityViolationException.class,
+                () -> jdbc.update(movieInsert, userId, movieId, 2, utc(t0), utc(t0)))));
+        assertEquals(1, count("user_movie_ratings"));
+        assertEquals(1, count("user_series_ratings"));
+
+        jdbc.update("DELETE FROM movies WHERE id = ?", movieId);
+        assertEquals(0, count("user_movie_ratings"));
+        jdbc.update("DELETE FROM users WHERE id = ?", userId);
+        assertEquals(0, count("user_series_ratings"));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM series WHERE id = ?", Integer.class, seriesId),
+                "borrar al usuario no borra la serie que valoró");
     }
 
     private void assertCheck(String constraint, Runnable statement) {

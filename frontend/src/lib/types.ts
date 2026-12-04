@@ -158,6 +158,34 @@ export interface FavoriteGenresRequest {
   genreIds: number[];
 }
 
+/** Nota que se le puede poner a un título: de 1 a 5 estrellas (enteras). */
+export type RatingValue = 1 | 2 | 3 | 4 | 5;
+
+/**
+ * Valoraciones de una película o de una serie (`TitleRatingResponse`):
+ * `GET /api/{movies|series}/{id}/rating` y la respuesta de
+ * `PUT`/`DELETE /api/users/me/ratings/{movies|series}/{id}`.
+ *
+ * Son distintas de los «Me gusta»: las estrellas dan una nota media que ven
+ * todos; el corazón es lo que se usa para recomendar títulos.
+ */
+export interface TitleRating {
+  /**
+   * Nota media de todos los usuarios, ya redondeada a un decimal por el
+   * servidor (4.2); `null` si nadie lo ha valorado (`count === 0`).
+   */
+  average: number | null;
+  /** Cuántas personas lo han valorado. */
+  count: number;
+  /** Nota del usuario de la sesión (la del token, nunca de la URL); `null` si no le ha puesto nota. */
+  userRating: RatingValue | null;
+}
+
+/** Cuerpo de `PUT /api/users/me/ratings/{movies|series}/{id}` (poner o cambiar la nota propia). */
+export interface TitleRatingRequest {
+  rating: RatingValue;
+}
+
 /**
  * Progreso de visionado de una película o de un episodio
  * (`GET /api/users/me/progress/movies/{id}` y `/episodes/{id}`; 204 = sin progreso).

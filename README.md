@@ -29,6 +29,7 @@
 - **⭐ Lista de Favoritos ("Mi Lista")**:
   - Gestión integral vinculada al usuario autenticado (`/api/users/me/favorites`).
   - **«Me gusta» y recomendaciones** (`/api/users/me/likes`, `/api/users/me/recommendations`): un corazón distinto de «Mi lista» y filas «Recomendadas para ti» en el inicio, calculadas por géneros detrás de una interfaz `Recommender` pensada para poder sustituirla por una IA.
+  - **Valoraciones de 1 a 5 estrellas** (`/api/users/me/ratings`, `/api/{movies|series}/{id}/rating`): cada usuario puntúa películas y series y todos ven la nota media (un decimal). Conviven con el «me gusta», que sigue siendo lo que alimenta las recomendaciones.
   - Soporte para añadir y eliminar películas por `ID` o por `título exacto`.
   - Acción de vaciado completo en una sola operación.
   - Prevención de duplicados (`409 Conflict`) y validación estricta de propiedad de recursos (prevención de IDOR).
@@ -137,6 +138,7 @@ La base de todos los endpoints es `/api`.
 | `DELETE` | `/api/users/me/continue-watching/movies/{movieId}` · `/api/users/me/continue-watching/series/{seriesId}` | `USER`, `ADMIN` | Quitar de «Seguir viendo» (en una serie, el progreso de todos sus episodios); 204 idempotente |
 | `GET` | `/api/users/me/watch-history?limit=` · `/api/users/me/watch-stats` | `USER`, `ADMIN` | Historial del perfil: «Vistos recientemente» (una entrada por película y por serie, terminadas o no; `limit` 1–24, por defecto 12) y cifras (películas y episodios vistos alguna vez, tiempo visto aproximado) |
 | `PUT` / `DELETE` | `/api/users/me/likes/movies/{movieId}` · `/api/users/me/likes/series/{seriesId}` | `USER`, `ADMIN` | Da o quita un «me gusta» (204, idempotentes; el `PUT` da 404 si el título no existe o la serie no tiene episodios) |
+| `PUT` / `DELETE` | `/api/users/me/ratings/movies/{movieId}` · `/api/users/me/ratings/series/{seriesId}` | `USER`, `ADMIN` | Pone o cambia (`{"rating": 1..5}`) o quita tu valoración; 200 con el resumen actualizado `{average, count, userRating}` (el `DELETE` es idempotente); 404 si el título no existe o la serie no tiene episodios |
 | `GET` | `/api/users/me/recommendations?limit=12` | `USER`, `ADMIN` | Recomendaciones por géneros de lo que te gusta y de tus géneros favoritos (cada favorito pesa como 2 «me gusta»; `limit` 1–24): `{ basis, movies, series }` con `basis` = `NONE` \| `GENRES` \| `LIKES` \| `GENRES_AND_LIKES`; sin favoritos ni «me gusta», `NONE` y listas vacías |
 | `GET` | `/api/users/me/genres` | `USER`, `ADMIN` | «Tus gustos»: tus géneros favoritos que tienen títulos, por nombre |
 | `GET` | `/api/users/me/genres/options` | `USER`, `ADMIN` | Géneros que se pueden elegir (con alguna película o serie visible) |
@@ -149,6 +151,7 @@ La base de todos los endpoints es `/api`.
 | `GET` | `/api/movies/{id}` | `USER`, `ADMIN` | Detalle completo de una película y sus géneros |
 | `GET` | `/api/movies/{id}/similar` | `USER`, `ADMIN` | Películas similares (más géneros en común, luego año más cercano), como lista; `limit` 1–24, por defecto 12 |
 | `GET` | `/api/series/{id}/similar` | `USER`, `ADMIN` | Series similares, con el mismo criterio; solo series con episodios (una serie sin episodios da el mismo 404 que una inexistente); `limit` 1–24, por defecto 12 |
+| `GET` | `/api/movies/{id}/rating` · `/api/series/{id}/rating` | `USER`, `ADMIN` | Nota media (`average`, un decimal, `null` sin votos), número de valoraciones (`count`) y tu nota (`userRating`); en series, el mismo 404 para una inexistente y una sin episodios |
 | `GET` | `/api/movies/search` | `USER`, `ADMIN` | Búsqueda filtrada (`title`, `genreId`, `releaseYear`) paginada, con `sort` y `direction` como el catálogo |
 | `POST` | `/api/movies` | `ADMIN` | Alta de nueva película con asignación de géneros (`imageUrl`: `https://` o `/covers/archivo`; `videoUrl` **opcional**, `https://`; `trailerUrl` **opcional**, solo YouTube, se guarda como `https://www.youtube.com/watch?v=<id>`; `backdropUrl` **opcional**, imagen horizontal 16:9 para el banner, `https://` o `/covers/archivo`; máximo 500 caracteres; vacío = sin valor y un `PUT` sin el campo lo borra) |
 | `PUT` | `/api/movies/{id}` | `ADMIN` | Modificación de datos y géneros de una película |

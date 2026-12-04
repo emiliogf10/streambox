@@ -4,9 +4,11 @@ import { Pencil, SearchX } from 'lucide-react';
 import { BackLink } from '../components/BackLink';
 import {
   DETAIL_CONTAINER_CLASS,
+  SERIES_ASIDE_CLASS,
   SERIES_BODY_GRID_CLASS,
   SERIES_FACTS_CLASS,
   SERIES_FACTS_LIST_CLASS,
+  SERIES_RATING_CLASS,
 } from '../components/bannerGridStyles';
 import { buttonClasses } from '../components/buttonStyles';
 import { DetailSkeleton } from '../components/CatalogSkeleton';
@@ -23,6 +25,7 @@ import { NothingToWatchNote } from '../components/NothingToWatchNote';
 import { SeasonPicker } from '../components/SeasonPicker';
 import { SeriesMetaTags } from '../components/SeriesMetaTags';
 import { SimilarTitlesRow } from '../components/SimilarTitlesRow';
+import { TitleRatingSection } from '../components/TitleRatingSection';
 import { TrailerButton } from '../components/TrailerButton';
 import { WatchButton } from '../components/WatchButton';
 import { useAuth } from '../context/AuthContext';
@@ -150,9 +153,13 @@ export function SeriesDetailPage() {
  *   acciones va {@link NothingToWatchNote} (texto según el rol).
  * - **Cuerpo** (`SERIES_BODY_GRID_CLASS`), en el mismo contenedor centrado: los
  *   episodios (con lo visto de cada uno, ver {@link EpisodeList}) y la
- *   {@link FactSheet ficha}; desde `lg`, la ficha va en una
- *   columna lateral, y en móvil y tableta, debajo de los episodios (que son lo
- *   que se viene a buscar).
+ *   {@link FactSheet ficha} con las **valoraciones** debajo
+ *   ({@link TitleRatingSection}: nota media y «Tu valoración» con cinco
+ *   estrellas); desde `lg`, ficha y valoraciones van en una columna lateral
+ *   (dos tarjetas), y en móvil y tableta, debajo de los episodios (que son lo
+ *   que se viene a buscar). Las valoraciones van con la ficha, como en la
+ *   página de una película: la nota media es un dato del título, no una acción
+ *   del banner (ahí sigue «Me gusta», que es otra cosa).
  * - **Al pie, «Series similares»** ({@link SimilarTitlesRow}, gemela de
  *   «Películas similares»): debajo de la rejilla, a lo ancho del contenedor
  *   centrado. Se pide en cuanto la serie está aquí: esta vista solo se pinta
@@ -246,7 +253,10 @@ function SeriesDetailView({ series }: { series: SeriesDetail }) {
           )}
         </section>
 
-        <FactSheet facts={seriesFacts(series)} className={SERIES_FACTS_CLASS} listClassName={SERIES_FACTS_LIST_CLASS} />
+        <div className={SERIES_ASIDE_CLASS}>
+          <FactSheet facts={seriesFacts(series)} className={SERIES_FACTS_CLASS} listClassName={SERIES_FACTS_LIST_CLASS} />
+          <TitleRatingSection kind="series" id={series.id} className={SERIES_RATING_CLASS} />
+        </div>
       </div>
       {/* Fuera de la rejilla de episodios y ficha, a lo ancho del mismo contenedor centrado (sin relleno propio:
           la fila ya lleva el suyo y sus tarjetas se alinean con los episodios). `empty:hidden`: sin similares la

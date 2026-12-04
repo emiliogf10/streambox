@@ -7,6 +7,7 @@ import {
   DETAIL_POSTER_SIZE_CLASS,
   MOVIE_FACTS_CLASS,
   MOVIE_FACTS_LIST_CLASS,
+  SERIES_ASIDE_CLASS,
   SERIES_BODY_GRID_CLASS,
   SERIES_FACTS_CLASS,
   SERIES_FACTS_LIST_CLASS,
@@ -147,7 +148,7 @@ export function DetailSkeleton({ label, kind }: DetailSkeletonProps) {
                   </div>
                 ))}
               </div>
-              {facts}
+              <div className={SERIES_ASIDE_CLASS}>{facts}</div>
             </div>
           )}
         </div>

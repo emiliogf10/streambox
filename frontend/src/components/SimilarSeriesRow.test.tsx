@@ -109,11 +109,12 @@ describe('Series similares: con similares', () => {
     expect(cards[0]).toHaveAccessibleName('Mindhunter 2017–2019 · 2 temporadas');
     expect(callsTo(SIMILAR_URL)).toBe(1);
 
-    // Jerarquía: el título, los episodios, la ficha y, al final, la fila (fuera de la rejilla de episodios y ficha).
+    // Jerarquía: el título, los episodios, la ficha con las valoraciones y, al final, la fila (fuera de la rejilla).
     const headings = screen.getAllByRole('heading').map((heading) => `${heading.tagName}:${heading.textContent}`);
-    expect(headings).toEqual(['H1:Dark', 'H2:Episodios', 'H3:1. Episodio 1', 'H3:2. Episodio 2', 'H2:Ficha', 'H2:Series similares']);
+    expect(headings).toEqual(['H1:Dark', 'H2:Episodios', 'H3:1. Episodio 1', 'H3:2. Episodio 2', 'H2:Ficha', 'H2:Valoraciones', 'H2:Series similares']);
     expect(screen.getByRole('region', { name: 'Episodios' })).not.toContainElement(row);
-    expect(screen.getByRole('region', { name: 'Ficha' }).parentElement).not.toContainElement(row);
+    // Ficha → columna lateral → rejilla de episodios y ficha.
+    expect(screen.getByRole('region', { name: 'Ficha' }).parentElement?.parentElement).not.toContainElement(row);
   });
 
   it('mientras llegan: la silueta de una fila, anunciada como «Cargando series similares...»', async () => {

@@ -114,7 +114,7 @@ class PostgresBaselineAdoptionIntegrationTest {
 
     /**
      * La historia queda registrada: baseline en la versión 0 (por eso V1 SÍ se
-     * ejecuta), luego V1, V2, V3, V4, la V5 de PostgreSQL (db/vendor/postgresql), V6, V7, V8, V9, V10, V11, V12, V13, V14, V15 y V16, todas correctas. Una segunda ejecución no
+     * ejecuta), luego V1, V2, V3, V4, la V5 de PostgreSQL (db/vendor/postgresql), V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16 y V17, todas correctas. Una segunda ejecución no
      * hace nada y {@code validate} pasa (los checksums coinciden).
      */
     @Test
@@ -123,10 +123,10 @@ class PostgresBaselineAdoptionIntegrationTest {
 
         MigrateResult first = flyway(db).migrate();
 
-        assertEquals(16, first.migrationsExecuted, "deben ejecutarse V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15 y V16");
+        assertEquals(17, first.migrationsExecuted, "deben ejecutarse V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16 y V17");
         List<Map<String, Object>> history = jdbc(db).queryForList(
                 "SELECT version, description, type, success FROM flyway_schema_history ORDER BY installed_rank");
-        assertEquals(List.of("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"), history.stream().map(r -> (String) r.get("version")).toList(), "" + history);
+        assertEquals(List.of("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17"), history.stream().map(r -> (String) r.get("version")).toList(), "" + history);
         assertEquals("BASELINE", history.get(0).get("type"));
         assertTrue(history.stream().allMatch(r -> Boolean.TRUE.equals(r.get("success"))));
 
@@ -184,7 +184,8 @@ class PostgresBaselineAdoptionIntegrationTest {
                         "idx_account_tokens_user_purpose", "idx_favorite_genres_genre_id",
                         "idx_username_reservations_expires_at",
                         "idx_movie_progress_movie_id", "idx_movie_progress_user_updated_at",
-                        "idx_episode_progress_episode_id", "idx_episode_progress_user_updated_at"),
+                        "idx_episode_progress_episode_id", "idx_episode_progress_user_updated_at",
+                        "idx_movie_ratings_movie_rating", "idx_series_ratings_series_rating"),
                 Set.copyOf(jdbc.queryForList("SELECT indexname FROM pg_indexes WHERE schemaname = 'public'"
                         + " AND indexname LIKE 'idx\\_%'", String.class)));
     }
@@ -440,6 +441,36 @@ class PostgresBaselineAdoptionIntegrationTest {
     }
 
     /**
+     * La V17 sobre una base heredada: crea las tablas de valoraciones vacías y
+     * con sus cuatro claves foráneas en cascada, también hacia el
+     * {@code users} y el {@code movies} heredados (las tablas son nuevas en
+     * todas las bases). Borrar un usuario heredado sin favoritos ({@code root})
+     * arrastra sus valoraciones y no toca las películas.
+     */
+    @Test
+    void laV17SobreUnaBaseAdoptadaCreaLasTablasDeValoracionesConCascada() throws Exception {
+        String db = createDatabase(true);
+        JdbcTemplate jdbc = jdbc(db);
+
+        flyway(db).migrate();
+
+        assertEquals(0, count(jdbc, "user_movie_ratings"));
+        assertEquals(0, count(jdbc, "user_series_ratings"));
+        assertEquals(List.of("CASCADE", "CASCADE", "CASCADE", "CASCADE"), jdbc.queryForList(
+                "SELECT delete_rule FROM information_schema.referential_constraints"
+                        + " WHERE constraint_schema = 'public' AND constraint_name LIKE 'fk\\_%\\_ratings\\_%'",
+                String.class));
+        jdbc.update("INSERT INTO user_movie_ratings (user_id, movie_id, rating, created_at, updated_at)"
+                + " SELECT u.id, m.id, 4, now(), now() FROM users u, movies m WHERE u.username = 'root'");
+        assertEquals(2, count(jdbc, "user_movie_ratings"));
+
+        jdbc.update("DELETE FROM users WHERE username = 'root'");
+
+        assertEquals(0, count(jdbc, "user_movie_ratings"));
+        assertEquals(2, count(jdbc, "movies"));
+    }
+
+    /**
      * La V9 sobre una base heredada: sigue la misma regla que en una base
      * creada por Flyway (decisión del autor): el ADMIN {@code root} queda
      * verificado y la USER {@code alice}, pendiente, sin tocar nada más; y
@@ -513,7 +544,7 @@ class PostgresBaselineAdoptionIntegrationTest {
     }
 
     /**
-     * Contraste: una base vacía NO recibe fila de baseline (solo V1 a V16) y
+     * Contraste: una base vacía NO recibe fila de baseline (solo V1 a V17) y
      * sí tiene cascadas y CHECK. Garantiza que los dos caminos de arranque
      * producen lo que describe cada test.
      */
@@ -524,7 +555,7 @@ class PostgresBaselineAdoptionIntegrationTest {
         flyway(db).migrate();
 
         JdbcTemplate jdbc = jdbc(db);
-        assertEquals(List.of("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"), jdbc.queryForList(
+        assertEquals(List.of("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17"), jdbc.queryForList(
                 "SELECT version FROM flyway_schema_history ORDER BY installed_rank", String.class));
         // Veinte claves foráneas en cascada. V1: géneros->película, favoritos->usuario y
         // favoritos->película. V3: géneros->serie, episodios->serie, favoritos de
@@ -534,7 +565,8 @@ class PostgresBaselineAdoptionIntegrationTest {
         // V9: tokens de cuenta->usuario. V11: géneros favoritos->usuario/género.
         // V13: dueños de una reserva de nombre->su reserva (ninguna hacia users).
         // V14: progreso de películas->usuario/película y de episodios->usuario/episodio.
-        assertEquals(20, jdbc.queryForObject(
+        // V17: valoraciones de películas->usuario/película y de series->usuario/serie.
+        assertEquals(24, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM information_schema.referential_constraints"
                         + " WHERE constraint_schema = 'public' AND delete_rule = 'CASCADE'", Integer.class));
         assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
