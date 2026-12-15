@@ -486,9 +486,10 @@ public class SecurityConfig {
                                                 // solo para ADMIN. Asi, un endpoint de escritura nuevo
                                                 // queda protegido aunque se olvide su regla, en vez de
                                                 // caer en anyRequest().authenticated() y quedar abierto
-                                                // a cualquier USER. Las preflight de CORS no se ven
-                                                // afectadas: si algun dia se configura CORS, su filtro
-                                                // las responde antes de llegar a la autorizacion.
+                                                // a cualquier USER. Hoy no hay CORS a proposito
+                                                // (manual 9.6, NoCorsIntegrationTest): si algun dia se
+                                                // configura, su filtro respondera las preflight antes
+                                                // de llegar a la autorizacion.
                                                 // Los favoritos de series (/api/users/me/favorites/series)
                                                 // no cuelgan de aqui: son personales y caen en
                                                 // anyRequest().authenticated().
