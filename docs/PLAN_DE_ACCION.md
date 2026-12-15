@@ -37,7 +37,7 @@
 
 | Suite | Tests | Notas |
 | :--- | ---: | :--- |
-| Backend (JUnit) | **5360** con Docker (2026-12-04, tras las valoraciones) | Sin omitidos ni fallos. Antes: 5226 con Docker (2026-11-30, tras el CAPTCHA); 5129 con Docker (2026-11-28, tras «Series similares»); 4575 con Docker (2026-11-24, tras la V15). Tras la revisión de `qa` (+89 de paridad, sin SQL nuevo): **4446 sin Docker** (397 de PostgreSQL omitidos), 0 fallos (2026-11-25). Tras el catálogo de demostración: **4460 sin Docker** (404 omitidos), 0 fallos. Tras la V16 (imágenes de fondo y de episodio, 2026-11-28): **4828 sin Docker** (410 omitidos), 0 fallos; los de PostgreSQL de la V16 pasaron después con Docker |
+| Backend (JUnit) | **5360** con Docker (2026-12-04, tras las valoraciones). El 2026-12-15, con `NoCorsIntegrationTest` (+15) y **sin Docker**: 5157 ejecutados, 0 fallos, 446 omitidos (PostgreSQL) | Sin omitidos ni fallos. Antes: 5226 con Docker (2026-11-30, tras el CAPTCHA); 5129 con Docker (2026-11-28, tras «Series similares»); 4575 con Docker (2026-11-24, tras la V15). Tras la revisión de `qa` (+89 de paridad, sin SQL nuevo): **4446 sin Docker** (397 de PostgreSQL omitidos), 0 fallos (2026-11-25). Tras el catálogo de demostración: **4460 sin Docker** (404 omitidos), 0 fallos. Tras la V16 (imágenes de fondo y de episodio, 2026-11-28): **4828 sin Docker** (410 omitidos), 0 fallos; los de PostgreSQL de la V16 pasaron después con Docker |
 | Frontend (Vitest) | **2573** | |
 | E2E (Playwright) | **282** | Más 24 de capturas que solo corren a petición. La batería tarda ~10 min. Desde el 2026-11-16 también pasan todos en el contenedor de Claude (ver [2.10](#210-tests-herramientas-y-notas-informativas)) |
 
@@ -65,7 +65,6 @@ Acordado con el autor el 2026-10-14. **Requisito transversal: la app tiene que v
 | Tema | Prioridad | Dónde |
 | :--- | :--- | :--- |
 | Revisión visual humana | Media | [2.3](#23-revisión-visual-humana-del-frontend) |
-| CORS y cabeceras por perfil (S12) | Media | [2.5](#25-seguridad) |
 | Carrera del listado de series (una serie que pierde su último episodio puede salir con 0 episodios) | Baja | [2.7](#27-base-de-datos) |
 | `limit_req` en nginx para las rutas autenticadas (progreso, «me gusta», favoritos: hoy sin límite propio; punto 11 de seguridad) | Baja | [2.5](#25-seguridad) |
 | Retoques pequeños: tamaño mínimo de los subtítulos a 375 px, año junto al título en «Vistos recientemente», normalización del email centralizada, E2E de dos pestañas | Baja | [2.6](#26-backend-y-api), [2.9](#29-funcionalidades-nuevas), [2.10](#210-tests-herramientas-y-notas-informativas) |
@@ -201,7 +200,7 @@ Un agente ya revisó capturas a 375, 768 y 1280 px (a 768 px la barra con «Pel�
   - Queda, por diseño: un primer login desde un navegador **nuevo** durante un bloqueo sigue rechazado (para eso está «He olvidado mi contraseña»).
   - Sigue la limitación de las IPs compartidas para quien entra **sin** cookie (las IPs conocidas se conservan como respaldo).
 - **Cookie de refresh plantada desde un subdominio (*cookie tossing*)** — *Baja · BAJA* (decisión tuya, 2026-11-16). Con varias `streambox_refresh`, refresh y logout usan solo la primera (a propósito: probar varias podría disparar la detección de reutilización y revocar la sesión de la víctima). Quien controle un subdominio hermano podría plantar una delante: la renovación de la víctima fallaría y su logout no revocaría la sesión real en el servidor. **Mejora posible:** que el logout revoque las familias de las primeras N cookies de refresh (solo revoca: es el lado seguro). Hoy no aplica (no hay subdominios). Ver cap. 10.4 bis del manual.
-- **CORS y cabeceras (S12)** — *Media · BAJA*. CORS explícito por perfil y CSP, para cuando el frontend esté en otro origen.
+- ✅ ~~**CORS y cabeceras (S12)**~~ — **hecho el 2026-12-15** por decisión del autor: no se añade CORS (no hay frontend en otro origen y la defensa CSRF y el límite por IP cuentan con que no exista); se **blinda** con `NoCorsIntegrationTest` y el apartado 9.6 del manual. Si algún día el frontend va a otro sitio, es una decisión de diseño (cookies `SameSite=Strict`, CSRF, límite por IP), no solo una lista de orígenes.
 - **Rate limiting en memoria** — *Baja (hasta escalar) · MEDIA*. Con varias réplicas el límite se multiplica y un reinicio lo borra. Si se escala: Redis/Bucket4j distribuido. También lo propone el informe de Gemini; sigue siendo condicional (ADR 0006: hoy hay una sola instancia).
 - **Contraseñas: lo que la política no cubre** — *Baja · MEDIA*
   - Hecho el 2026-10-04: 12–64 caracteres, 72 bytes, lista de ~200 comunes, 5 caracteres distintos y sin usuario ni email.
@@ -519,6 +518,13 @@ Hecha con el equipo de agentes (`qa`, `database`, `backend`, `frontend`).
 ## 4. Historial de trabajos
 
 Trabajos fuera de las tareas numeradas, **del más reciente al más antiguo**.
+
+### 2026-12-15 · S12: blindar el «sin CORS»
+
+- **Por qué:** el plan pedía «CORS explícito por perfil» para cuando el frontend esté en otro origen, pero hoy no lo está y dos defensas (la cabecera `X-Requested-With` contra CSRF y que `RateLimitingFilter` no cuente las peticiones «simples») **dependen de que no haya CORS**. **Decisión del autor:** no implementarlo; dejar la ausencia protegida con tests y documentada.
+- **`NoCorsIntegrationTest`** (15 tests): el contexto no define `CorsConfigurationSource` ni `CorsFilter`; ningún *preflight* de un origen ajeno (12 rutas de auth, usuario, catálogo y admin) recibe cabeceras `Access-Control-*` ni prospera; una petición real con `Origin` ajeno o de `localhost` tampoco las recibe. Comprobado que los 15 fallan al añadir un `CorsConfigurationSource` permisivo.
+- **Manual:** nuevo apartado 9.6 (por qué no hay CORS y qué habría que revisar para abrirlo). Sin cambios de comportamiento ni de esquema.
+- **De paso:** mergeadas las PRs de Dependabot #49, #50, #46 y #51 (CI en verde).
 
 ### 2026-12-04 · Valoraciones de 1 a 5 estrellas (V17)
 

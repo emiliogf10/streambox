@@ -1034,6 +1034,19 @@ Al dejar pasar el despacho de error, lo que responde `/error` se ve de verdad. L
 
 Como defensa extra, por si algún día vuelve a responder el controlador de Boot, `application.properties` fija `spring.web.error.include-*=never` en todos los perfiles (`ErrorDetailsNeverExposedPropertiesTest`), porque en `dev` `spring-boot-devtools` los pone a `always` y mostraría trazas. **Ojo, Spring Boot 4:** el prefijo es `spring.web.error`; el antiguo `server.error.include-*` ya no se aplica.
 
+### 9.6 Por qué la API no tiene CORS (S12)
+
+**CORS** es el mecanismo con el que un servidor le dice al navegador «deja que una web de *otro origen* lea mis respuestas». Aquí **no hay ninguna configuración de CORS, a propósito**: el navegador solo habla con el mismo origen (en desarrollo, el proxy de `/api` de Vite; en Docker, el de nginx), así que no hay nada que autorizar.
+
+No es solo comodidad: **dos defensas cuentan con que no haya CORS.**
+
+1. **La defensa CSRF** (`X-Requested-With: StreamBox` en las peticiones no seguras, 9.3). Una web ajena no puede poner esa cabecera sin un *preflight* (el `OPTIONS` con el que el navegador pregunta antes de enviar una petición «no simple») y, sin CORS, el servidor no se lo autoriza.
+2. **El límite por IP** de login y registro (capítulo 11): `RateLimitingFilter` no cuenta las peticiones «simples» (las que no necesitan *preflight*) precisamente porque otra web podría enviarlas desde el navegador de la víctima.
+
+Si alguien añadiera un `@CrossOrigin`, un `CorsConfigurationSource` o un `CorsFilter` «para que funcione el frontend», las dos defensas dejarían de proteger sin que fallara ningún otro test. Por eso `NoCorsIntegrationTest` (15 tests) falla si el contexto define alguno de esos beans, si un *preflight* de un origen ajeno a las rutas de auth, usuario y catálogo recibe alguna cabecera `Access-Control-*` (o prospera), o si una petición real con `Origin` ajeno (o `localhost`) la recibe. Se comprobó que los 15 fallan al añadir un `CorsConfigurationSource` que lo permite todo.
+
+**Cuándo habría que abrir CORS y qué más habría que cambiar.** Solo si el frontend se sirviera desde *otro sitio* (otro dominio, no otro puerto del mismo): hoy no es el caso. Hacerlo no se arregla con una lista de orígenes: las cookies son `SameSite=Strict`, así que entre sitios distintos **ni siquiera viajarían**, y habría que revisar a la vez la defensa CSRF (un origen permitido puede poner `X-Requested-With`), el límite por IP, la cookie de dispositivo y la CSP de nginx. Dentro del mismo sitio (un subdominio hermano) sí viajarían, pero con el riesgo de *cookie tossing* que describe el plan. Esa decisión es de diseño, no de configuración: por eso el test obliga a tomarla conscientemente.
+
 ---
 
 ## 10. Seguridad (II): JWT, login y contraseñas
