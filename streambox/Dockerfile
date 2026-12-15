@@ -23,7 +23,7 @@
 # pom.xml), así que el bytecode es de Java 21 y la etapa de ejecución usa un
 # JRE 21. Se usa el Maven de la imagen en lugar de ./mvnw (el wrapper apunta
 # a otra versión, y descargarla otra vez no aporta nada dentro de Docker).
-FROM maven:3.9-eclipse-temurin-26 AS build
+FROM maven:3.10.0-eclipse-temurin-27 AS build
 
 WORKDIR /build
 
