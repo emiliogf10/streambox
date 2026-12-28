@@ -37,7 +37,7 @@
 
 | Suite | Tests | Notas |
 | :--- | ---: | :--- |
-| Backend (JUnit) | **5474** con Docker (2026-12-28, límite de escrituras personales + S12) | Sin omitidos ni fallos. Antes: 5459 con Docker (2026-12-06, solo con el límite de escrituras); 5360 con Docker (2026-12-04, tras las valoraciones); 5226 con Docker (2026-11-30, tras el CAPTCHA); 5129 con Docker (2026-11-28, tras «Series similares»); 4575 con Docker (2026-11-24, tras la V15). Tras la revisión de `qa` (+89 de paridad, sin SQL nuevo): **4446 sin Docker** (397 de PostgreSQL omitidos), 0 fallos (2026-11-25). Tras el catálogo de demostración: **4460 sin Docker** (404 omitidos), 0 fallos. Tras la V16 (imágenes de fondo y de episodio, 2026-11-28): **4828 sin Docker** (410 omitidos), 0 fallos; los de PostgreSQL de la V16 pasaron después con Docker |
+| Backend (JUnit) | **5491** con Docker (2026-12-28, tras los tests del aviso de jjwt) | Sin omitidos ni fallos. Antes: 5474 con Docker (2026-12-28, límite de escrituras + S12); 5459 con Docker (2026-12-06, solo con el límite de escrituras); 5360 con Docker (2026-12-04, tras las valoraciones); 5226 con Docker (2026-11-30, tras el CAPTCHA); 5129 con Docker (2026-11-28, tras «Series similares»); 4575 con Docker (2026-11-24, tras la V15). Tras la revisión de `qa` (+89 de paridad, sin SQL nuevo): **4446 sin Docker** (397 de PostgreSQL omitidos), 0 fallos (2026-11-25). Tras el catálogo de demostración: **4460 sin Docker** (404 omitidos), 0 fallos. Tras la V16 (imágenes de fondo y de episodio, 2026-11-28): **4828 sin Docker** (410 omitidos), 0 fallos; los de PostgreSQL de la V16 pasaron después con Docker |
 | Frontend (Vitest) | **2613** | |
 | E2E (Playwright) | **287** | Más 24 de capturas que solo corren a petición. La batería tarda ~10 min. Desde el 2026-11-16 también pasan todos en el contenedor de Claude (ver [2.10](#210-tests-herramientas-y-notas-informativas)) |
 
@@ -371,6 +371,10 @@ Un agente ya revisó capturas a 375, 768 y 1280 px (a 768 px la barra con «Pel�
 - ✅ ~~**E2E en el contenedor de Claude (Chromium 141)**~~ — *Info*. **Resuelto el 2026-11-16:** con Playwright 1.64.1 y el Chromium 1243 del contenedor pasan los 234 (el contenedor y Playwright cambiaron a la vez, así que no se aisló cuál de los dos lo arregló). Si Playwright pide otra versión de Chromium que el contenedor no trae, todos los E2E fallan con «Executable doesn't exist»: basta un enlace simbólico en `/opt/pw-browsers` a la que sí hay. Lo que se vio entonces:
   - `accessibility.spec.ts:189` (formulario de película: «Volver al listado» tapado por la barra, a 375 y 1280 px) falla con ese navegador. En una página de prueba sin la app, ese Chromium no aplica `scroll-margin-top` a `focus()` si el elemento ya cabe entero en la ventana; el enlace tiene `scroll-margin-top` de 89 px. La interfaz es correcta y en la máquina del autor (Chromium de Playwright 1.63) pasa.
   - Al fallar, los 7 tests del proyecto `catalogo-mutable` salen «did not run»; con `--project=catalogo-mutable --no-deps` pasan 7/7.
+- **El navegador se congela en el CI al pulsar la tarjeta de una película** — *Media · causa desconocida*
+  - Dos veces el 2026-12-21, en las PR #54 (`favorites.spec.ts:22`) y #57 (`movies.spec.ts:384`), y con síntoma parecido en `likes.spec.ts:77` el 2026-11-23 (PR #38) y el 2026-11-24 (`main`). En las dos trazas de diciembre la página ya había cargado, el clic en «Interstellar» no termina y no sale ni una imagen ni una petición más hasta que vence el límite.
+  - Lo que se sabe: sin bucles en el código del clic (lectura, no prueba); 200 repeticiones en Windows sin un solo bloqueo; empieza con la llegada de Playwright 1.65 / Chromium 159 (coincidencia, no prueba).
+  - Si vuelve: descargar el artefacto `playwright-report` (caduca) y repetir en Linux, con y sin `trace`, para separar app, Chromium y grabación. No subir `retries` para taparlo.
 - **E2E inestables con la máquina cargada** — *Baja · BAJA*
   - **Diagnóstico para cualquier inestable nuevo (2026-11-01):** dos que parecían «carga» resultaron ser carreras del test, con causa concreta (ver el historial de esa fecha). Antes de anotar uno como carga, mira la traza: qué elemento resolvió cada acción y qué peticiones seguían en vuelo. `trailer-layout.spec.ts:146` sigue sin ese análisis.
   - Un aviso que aparece bajo el cursor queda pausado por el *hover* y puede tapar un botón de la fila (p. ej. «Borrar» en Géneros, `admin.spec.ts:122`). Pausar solo con movimiento real del puntero, o colocar los avisos sin tapar acciones, cambia el comportamiento: queda como propuesta.
@@ -520,12 +524,19 @@ Hecha con el equipo de agentes (`qa`, `database`, `backend`, `frontend`).
 
 Trabajos fuera de las tareas numeradas, **del más reciente al más antiguo**.
 
+### 2026-12-28 · Revisión de las PR de Dependabot (#53, #54, #55, #58, #59)
+
+- **#58 y #59 fallaban por OSV, no por sus cambios:** dos avisos nuevos sobre versiones que `main` ya usaba. **Tomcat 11.0.27** (`GHSA-hjgg-fgrg-v37h`, `RewriteValve`, que no usamos) lo arregla la #58 (Spring Boot 4.2.1 → 11.0.30). **`jjwt-impl` 0.13.0** (`GHSA-j78m-9g88-c867`) no tiene versión arreglada: excepción en `osv-scanner.toml` hasta el **2027-02-26**, porque no es explotable aquí (manual, cap. 4.6).
+- **`security`:** `JwtCompressionBombTest` y `JwtCompressionBombIntegrationTest` (17 tests) con bombas reales; comprobado que fallan si se da al parser una clave de descifrado. Opcional, sin hacer: quitar del parser los algoritmos `zip`.
+- **#54 falló por el E2E del navegador congelado** (ver 2.10): sus imágenes Docker no intervienen en los E2E.
+- **Comprobado en local con el escáner del CI:** `main` + excepción + #58, y también con la #59, sin vulnerabilidades. Backend **5491** con Docker, 0 fallos.
+
 ### 2026-12-28 · Integrar S12 (PR #52) con el límite de escrituras personales
 
 - **Conflictos:** solo en este plan (recuentos e historial). El código se fusionó sin tocarlo: en `SecurityConfig` la PR #52 solo cambia un comentario.
 - **Relación entre los dos cambios:** `UserWriteRateLimitingFilter` va después del CSRF, así que otra web no puede gastar el presupuesto de escrituras de la víctima **mientras no haya CORS**. Es la tercera defensa que depende de ello: añadida al apartado 9.6 del manual y a `CLAUDE.md`.
 - **Tests:** backend **5474 con Docker** (5459 + 15 de S12), 0 fallos, 0 omitidos; Vitest **2613**; E2E **287** (+24 omitidos); `build` y `lint` limpios.
-- **Aviso sobre los E2E en local:** cuatro pasadas anteriores fallaron en tests distintos cada vez. Una coincidió con la suspensión de Windows y las otras con el arranque tras varios días hibernado (Defender y actualizaciones con la CPU al 100 %); en una, los cuatro navegadores se congelaron a la vez casi un minuto. Sin cambiar código, la siguiente pasó entera y sin parones. Causa muy probable, no demostrada: si vuelve a pasar con el equipo tranquilo, hay que mirar las trazas.
+- **Aviso sobre los E2E en local:** cuatro pasadas anteriores fallaron en tests distintos cada vez. Una coincidió con la suspensión de Windows y las otras con el arranque tras varios días hibernado (Defender y actualizaciones con la CPU al 100 %); en una, los cuatro navegadores se congelaron a la vez casi un minuto. Sin cambiar código, la siguiente pasó entera y sin parones. Causa muy probable, no demostrada; hay además un bloqueo en el CI que no depende del equipo (ver 2.10).
 
 ### 2026-12-15 · S12: blindar el «sin CORS»
 

@@ -36,3 +36,9 @@
 # vez (el validador lo impide): cada excepción es un aviso concreto. Si una excepción ya no hace
 # falta, OSV-Scanner lo dice en el log ("has unused ignores"): bórrala.
 # ===================================================================
+
+# jjwt-impl 0.13.0 (última versión publicada): descompresión sin límite de JWE.
+[[IgnoredVulns]]
+id = "GHSA-j78m-9g88-c867"
+ignoreUntil = 2027-02-26
+reason = "No explotable en StreamBox: jjwt solo descomprime tras verificar la firma o descifrar, y el parser de JwtService solo tiene la clave de firma HS256 (sin decryptWith ni keyLocator), así que rechaza cualquier JWE y cualquier JWS sin firma válida antes de descomprimir. Lo vigilan JwtCompressionBombTest y JwtCompressionBombIntegrationTest. No hay versión arreglada (0.13.0 es la última); se espera la siguiente de jjwt para actualizar y borrar esta excepción."
