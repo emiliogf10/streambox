@@ -34,7 +34,7 @@ class LoginAttemptServiceDeviceTest {
 
     private LoginAttemptService service() {
         RateLimitProperties.Rule rule = new RateLimitProperties.Rule(100, Duration.ofMinutes(1));
-        return new LoginAttemptService(new RateLimitProperties(rule, rule, rule, rule, rule, rule, rule,
+        return new LoginAttemptService(new RateLimitProperties(rule, rule, rule, rule, rule, rule, rule, rule, rule,
                 new RateLimitProperties.Lockout(5, Duration.ofMinutes(15), 5, Duration.ofDays(30)), 100_000), clock);
     }
 

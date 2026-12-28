@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +27,7 @@ import com.emilio.streambox.entity.Role;
 import com.emilio.streambox.entity.User;
 import com.emilio.streambox.exception.CurrentPasswordIncorrectException;
 import com.emilio.streambox.exception.InvalidParameterException;
+import com.emilio.streambox.exception.TooManyRequestsException;
 import com.emilio.streambox.repository.UserRepository;
 import com.emilio.streambox.security.JwtService;
 import com.emilio.streambox.security.device.DeviceCookieService;
@@ -151,15 +153,56 @@ class PasswordChangeServiceTest {
     }
 
     /**
-     * Un error de la política se da antes de reservar intento: no gasta
-     * intentos ni ejecuta BCrypt.
+     * Un error de la política se da antes de reservar un fallo: no gasta
+     * ninguno de los 5 fallos ni ejecuta BCrypt. Sí cuenta en el tope de
+     * intentos totales (cualquier resultado cuenta).
      */
     @Test
-    void unErrorDePoliticaNoGastaIntento() {
+    void unErrorDePoliticaNoGastaFalloPeroSiCuentaComoIntento() {
         assertThrows(InvalidParameterException.class,
                 () -> service.changePassword(USER_ID, CURRENT, "netflixpassword", IP));
 
-        verifyNoInteractions(attempts, passwordEncoder, transactionManager, loginAttempts);
+        verify(attempts).acquireAttempt(USER_ID);
+        verify(attempts, never()).reserve(any());
+        verifyNoInteractions(passwordEncoder, transactionManager, loginAttempts);
+    }
+
+    /**
+     * Con el tope de intentos totales agotado, el 429 sale antes de todo lo
+     * demás: ni se lee la cuenta, ni se reserva un fallo, ni se calcula ningún
+     * BCrypt. Sin ese orden, quien repite el cambio seguiría quemando CPU
+     * aunque reciba 429.
+     */
+    @Test
+    void conElTopeDeIntentosAgotadoNoCalculaBcryptNiLeeLaCuenta() {
+        doThrow(new TooManyRequestsException("Demasiados intentos de cambiar la contraseña.",
+                Duration.ofMinutes(15))).when(attempts).acquireAttempt(USER_ID);
+
+        assertThrows(TooManyRequestsException.class,
+                () -> service.changePassword(USER_ID, CURRENT, CURRENT, IP));
+
+        verify(attempts, never()).reserve(any());
+        verifyNoInteractions(passwordEncoder, userRepository, transactionManager, refreshTokenService,
+                loginAttempts, deviceCookieService);
+    }
+
+    /**
+     * «Nueva igual a la actual»: no es un fallo (los fallos se borran), pero
+     * el intento ya se había apuntado antes del primer BCrypt.
+     */
+    @Test
+    void nuevaIgualALaActualCuentaComoIntentoAntesDelBcrypt() {
+        when(passwordEncoder.matches(CURRENT, HASH)).thenReturn(true);
+
+        assertThrows(InvalidParameterException.class,
+                () -> service.changePassword(USER_ID, CURRENT, CURRENT, IP));
+
+        InOrder order = inOrder(attempts, passwordEncoder);
+        order.verify(attempts).acquireAttempt(USER_ID);
+        order.verify(attempts).reserve(USER_ID);
+        order.verify(passwordEncoder).matches(CURRENT, HASH);
+        verify(attempts).recordSuccess(attempt);
+        verifyNoInteractions(transactionManager, refreshTokenService, loginAttempts, deviceCookieService);
     }
 
     /**

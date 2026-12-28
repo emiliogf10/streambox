@@ -33,11 +33,28 @@ function progressPath(target: ProgressTarget): string {
  *
  * Todo lo demás (red caída, 5xx, 429) es pasajero: se reintenta en el siguiente
  * guardado, sin avisos. Un aviso cada 15 s por un corte de red sería peor que
- * perder unos segundos de progreso.
+ * perder unos segundos de progreso. El 429 además pide esperar: ver
+ * {@link retryDelayMs}.
  */
 function isPermanentFailure(error: unknown): boolean {
   if (!(error instanceof ApiError)) return false;
   return error.sessionExpired || [400, 403, 404, 409].includes(error.status);
+}
+
+/**
+ * Cuánto hay que esperar antes del siguiente guardado tras un fallo: los
+ * segundos de `Retry-After` de un 429, o 0 (sin espera) en cualquier otro caso.
+ *
+ * **Por qué.** El servidor limita las escrituras personales (60 por minuto y
+ * usuario, compartidas con «Me gusta», «Mi lista», valoraciones...). Si el
+ * reproductor siguiera enviando cada 15 s durante la espera, cada envío volvería
+ * a fallar sin guardar nada y, encima, alargaría el bloqueo de las acciones que
+ * el usuario sí ve. Un 429 sin `Retry-After` no da un plazo: se sigue con el
+ * ritmo normal, que ya espera 15 s entre guardados.
+ */
+function retryDelayMs(error: unknown): number {
+  if (!(error instanceof ApiError) || error.status !== 429 || !error.retryAfterSeconds) return 0;
+  return error.retryAfterSeconds * 1000;
 }
 
 /**
@@ -114,6 +131,9 @@ async function applySaved(queryClient: QueryClient, target: ProgressTarget, save
  * - Sin duración conocida (el vídeo aún no ha cargado).
  * - Tras un fallo definitivo (ver {@link isPermanentFailure}); los pasajeros
  *   se reintentan en el siguiente guardado, sin avisos.
+ * - Durante la espera de un 429 (`Retry-After`, ver {@link retryDelayMs}),
+ *   tampoco el de despedida: se pierden como mucho los segundos vistos desde el
+ *   último guardado correcto.
  * - Si ha cambiado la sesión desde que se abrió (otra persona ha entrado en
  *   otra pestaña): el progreso no es suyo.
  *
@@ -143,6 +163,11 @@ export function useProgressSaver(video: HTMLVideoElement | null, target: Progres
     /** «posición/duración» del último guardado enviado (o en vuelo), para no repetirlo. */
     let lastSent: string | null = null;
     let stopped = false;
+    /**
+     * Instante (`performance.now()`, que no se ve afectado si cambia la hora del
+     * sistema) antes del cual no se envía nada: el final de la espera de un 429.
+     */
+    let notBefore = 0;
 
     const save = (keepalive: boolean) => {
       if (stopped || watchedSeconds < MIN_WATCHED_SECONDS) return;
@@ -150,6 +175,11 @@ export function useProgressSaver(video: HTMLVideoElement | null, target: Progres
         stopped = true;
         return;
       }
+      // En plena espera de un 429 no se envía (fallaría otra vez). Tampoco se apunta como enviado: el primer guardado
+      // tras la espera (el periódico, una pausa o el de despedida) manda la posición de ese momento. El de despedida
+      // DURANTE la espera se pierde a propósito: no se puede aplazar (la página puede estar cerrándose) y un envío
+      // retrasado podría llegar después de los de una nueva visita al mismo título y pisar una posición más reciente.
+      if (performance.now() < notBefore) return;
       const payload = toProgressPayload(video.currentTime, video.duration, video.ended);
       if (!payload) return;
       const signature = `${payload.positionSeconds}/${payload.durationSeconds}`;
@@ -163,6 +193,8 @@ export function useProgressSaver(video: HTMLVideoElement | null, target: Progres
           // Pasajero: se olvida para que el siguiente guardado lo vuelva a intentar.
           if (lastSent === signature) lastSent = null;
           if (isPermanentFailure(error)) stopped = true;
+          const delay = retryDelayMs(error);
+          if (delay > 0) notBefore = Math.max(notBefore, performance.now() + delay);
         },
       );
     };

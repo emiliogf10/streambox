@@ -53,7 +53,7 @@ class LoginCaptchaPolicyQaTest {
 
     private Fixture fixture(int maxKeys) {
         RateLimitProperties.Rule rule = new RateLimitProperties.Rule(100, Duration.ofMinutes(1));
-        RateLimitProperties rateLimit = new RateLimitProperties(rule, rule, rule, rule, rule, rule, rule,
+        RateLimitProperties rateLimit = new RateLimitProperties(rule, rule, rule, rule, rule, rule, rule, rule, rule,
                 new RateLimitProperties.Lockout(MAX_FAILURES, WINDOW, 5, Duration.ofDays(30)), maxKeys);
         LoginAttemptService attempts = new LoginAttemptService(rateLimit, clock);
         CaptchaProperties captcha = new CaptchaProperties(true, "1x00000000000000000000AA",
@@ -200,7 +200,7 @@ class LoginCaptchaPolicyQaTest {
     void elContadorPorIpRespetaElTopeDeClavesYExpulsaLaMasAntigua() {
         // Señales de la cuenta y global inalcanzables: solo se mira la de la IP (3 fallos).
         RateLimitProperties.Rule rule = new RateLimitProperties.Rule(100, Duration.ofMinutes(1));
-        RateLimitProperties rateLimit = new RateLimitProperties(rule, rule, rule, rule, rule, rule, rule,
+        RateLimitProperties rateLimit = new RateLimitProperties(rule, rule, rule, rule, rule, rule, rule, rule, rule,
                 new RateLimitProperties.Lockout(MAX_FAILURES, WINDOW, 5, Duration.ofDays(30)), 2);
         LoginAttemptService attempts = new LoginAttemptService(rateLimit, clock);
         CaptchaProperties captcha = new CaptchaProperties(true, "1x00000000000000000000AA",

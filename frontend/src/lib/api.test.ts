@@ -11,13 +11,18 @@ import {
   ApiError,
   SESSION_CHANNEL_NAME,
   SESSION_LOCK_NAME,
+  SESSION_REFRESH_RATE_LIMIT_TOAST_KEY,
+  USER_WRITES_RATE_LIMIT_TOAST_KEY,
+  actionErrorMessage,
   announceSessionChange,
   apiFetch,
   configureAuth,
   currentSessionKey,
   getErrorMessage,
   isAbortError,
+  rateLimitAdvice,
   rateLimitMessage,
+  rateLimitToastKey,
 } from './api';
 import {
   REFRESH_SESSION as REFRESH,
@@ -986,5 +991,88 @@ describe('mensajes de ayuda', () => {
   it('rateLimitMessage incluye los segundos cuando se conocen (incluido 0)', () => {
     expect(rateLimitMessage(0)).toBe('Demasiados intentos. Inténtalo de nuevo en 0 s.');
     expect(rateLimitMessage()).toContain('unos instantes');
+  });
+});
+
+describe('429 en acciones del usuario: rateLimitAdvice y actionErrorMessage', () => {
+  /** 429 como el del límite de escrituras personales (`/api/users/me/**`). */
+  const writesLimited = (retryAfterSeconds?: number) =>
+    new ApiError({ status: 429, code: 'RATE_LIMIT_EXCEEDED', message: rateLimitMessage(retryAfterSeconds), retryAfterSeconds });
+
+  it('un 429 RATE_LIMIT_EXCEEDED dice qué no se hizo, por qué y cuánto esperar (no «Demasiados intentos»)', () => {
+    expect(actionErrorMessage(writesLimited(30), 'No se pudo guardar tu valoración.')).toBe(
+      'No se pudo guardar tu valoración. Has hecho demasiados cambios en poco tiempo: espera 30 s y vuelve a intentarlo.',
+    );
+    expect(actionErrorMessage(writesLimited(90), 'No se pudo añadir la película a tu lista.')).toBe(
+      'No se pudo añadir la película a tu lista. Has hecho demasiados cambios en poco tiempo: espera 1 min 30 s y vuelve a intentarlo.',
+    );
+  });
+
+  it('sin Retry-After (o con 0) no inventa un número: «unos instantes»', () => {
+    expect(rateLimitAdvice(writesLimited())).toBe(
+      'Has hecho demasiados cambios en poco tiempo: espera unos instantes y vuelve a intentarlo.',
+    );
+    expect(rateLimitAdvice(writesLimited(0))).toContain('espera unos instantes');
+  });
+
+  it('cualquier otro error deja el mensaje de siempre (el del ApiError o, si no viene de la API, lo que no se hizo)', () => {
+    const conflict = new ApiError({ status: 409, code: 'X', message: 'Ya existe.' });
+    expect(rateLimitAdvice(conflict)).toBeNull();
+    expect(actionErrorMessage(conflict, 'No se ha cambiado tu nombre de usuario.')).toBe('Ya existe.');
+    expect(actionErrorMessage(new Error('interno'), 'No se ha cambiado tu nombre de usuario.')).toBe(
+      'No se ha cambiado tu nombre de usuario.',
+    );
+  });
+
+  it('decide por status y code, no por el texto: un 429 con otro código solo pide esperar, sin culpar al usuario', () => {
+    const other = new ApiError({ status: 429, code: 'ACCOUNT_LOCKED', message: 'Has hecho demasiados cambios', retryAfterSeconds: 5 });
+    expect(rateLimitAdvice(other)).toBe('Espera 5 s y vuelve a intentarlo.');
+  });
+
+  it('un 429 de la renovación de la sesión (límite por IP del refresh) no se atribuye a los cambios del usuario', async () => {
+    serve({
+      'PUT /api/users/me/likes/movies/3': () => errorResponse(401, 'INVALID_CREDENTIALS', 'x'),
+      [REFRESH]: () => errorResponse(429, 'RATE_LIMIT_EXCEEDED', 'x', {}, { 'Retry-After': '12' }),
+    });
+
+    const error = (await catchError(apiFetch('/users/me/likes/movies/3', { method: 'PUT' }))) as ApiError;
+
+    expect(error).toMatchObject({ status: 429, code: 'RATE_LIMIT_EXCEEDED', fromSessionRefresh: true });
+    expect(actionErrorMessage(error, 'No se pudo guardar el «Me gusta» de la película.')).toBe(
+      'No se pudo guardar el «Me gusta» de la película. Espera 12 s y vuelve a intentarlo.',
+    );
+  });
+
+  it('el 429 de la propia petición sí lo es (no viene de la renovación)', async () => {
+    serve({
+      'PUT /api/users/me/likes/movies/3': () => errorResponse(429, 'RATE_LIMIT_EXCEEDED', 'x', {}, { 'Retry-After': '45' }),
+    });
+
+    const error = (await catchError(apiFetch('/users/me/likes/movies/3', { method: 'PUT' }))) as ApiError;
+
+    expect(error).toMatchObject({ status: 429, retryAfterSeconds: 45, fromSessionRefresh: false });
+    expect(rateLimitAdvice(error)).toBe('Has hecho demasiados cambios en poco tiempo: espera 45 s y vuelve a intentarlo.');
+  });
+
+  it('rateLimitToastKey: todos los 429 de escrituras comparten una clave; el del refresh, otra; el resto, ninguna', () => {
+    // Un solo contador por usuario en el servidor: cualquier 429 de escritura habla de la misma espera.
+    expect(rateLimitToastKey(writesLimited(44))).toBe(USER_WRITES_RATE_LIMIT_TOAST_KEY);
+    expect(rateLimitToastKey(writesLimited())).toBe(USER_WRITES_RATE_LIMIT_TOAST_KEY);
+    // La renovación de la sesión tiene su propio límite (por IP) y su propia espera.
+    const refresh = new ApiError({ status: 429, code: 'RATE_LIMIT_EXCEEDED', message: 'x', fromSessionRefresh: true });
+    expect(rateLimitToastKey(refresh)).toBe(SESSION_REFRESH_RATE_LIMIT_TOAST_KEY);
+    expect(SESSION_REFRESH_RATE_LIMIT_TOAST_KEY).not.toBe(USER_WRITES_RATE_LIMIT_TOAST_KEY);
+    // Por status y code, no por el texto: cada uno de estos conserva su propio aviso.
+    expect(rateLimitToastKey(new ApiError({ status: 429, code: 'ACCOUNT_LOCKED', message: 'x' }))).toBeUndefined();
+    expect(rateLimitToastKey(new ApiError({ status: 500, code: 'RATE_LIMIT_EXCEEDED', message: 'x' }))).toBeUndefined();
+    expect(rateLimitToastKey(new Error('red'))).toBeUndefined();
+  });
+
+  it('el mensaje genérico del 429 (login, registro, correo) no cambia', async () => {
+    serve({ 'POST /api/auth/login': () => errorResponse(429, 'RATE_LIMIT_EXCEEDED', 'x', {}, { 'Retry-After': '20' }) });
+
+    const error = (await catchError(apiFetch('/auth/login', { method: 'POST', body: {}, public: true }))) as ApiError;
+
+    expect(error.message).toBe('Demasiados intentos. Inténtalo de nuevo en 20 s.');
   });
 });

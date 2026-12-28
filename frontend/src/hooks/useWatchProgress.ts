@@ -268,7 +268,8 @@ export function useRemoveFromContinueWatching(): (item: ContinueWatchingItem) =>
         queryClient.setQueryData<ContinueWatchingItem[]>(listKey, (list) =>
           list && before && !list.some((other) => sameItem(other, item)) ? before : list,
         );
-        toast.errorFrom(error, `No se pudo quitar «${name}» de Seguir viendo. Inténtalo de nuevo.`);
+        // Sin «Inténtalo de nuevo»: ante un 429, `errorFrom` añade la espera y lo diría dos veces.
+        toast.errorFrom(error, `No se pudo quitar «${name}» de Seguir viendo.`);
         return false;
       }
       if (currentSessionKey() !== sessionKey) return false;

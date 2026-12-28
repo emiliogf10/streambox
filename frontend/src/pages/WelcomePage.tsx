@@ -10,10 +10,12 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useGenreOptions, useSaveFavoriteGenres } from '../hooks/useFavoriteGenres';
-import { ApiError, getErrorMessage } from '../lib/api';
+import { ApiError, actionErrorMessage } from '../lib/api';
 import {
   GENRE_SHORTAGE_LIKES_HINT,
   MIN_FAVORITE_GENRES,
+  TASTES_NOT_SAVED_MESSAGE,
+  WELCOME_ANSWER_NOT_SAVED_MESSAGE,
   canSaveGenreSelection,
   genreShortageMessage,
   genreShortageTitle,
@@ -155,7 +157,12 @@ export function WelcomePage() {
         options.reload();
         pickerRef.current?.focus();
       } else {
-        setFormError(getErrorMessage(error));
+        setFormError(
+          actionErrorMessage(
+            error,
+            genreIds.length > 0 ? TASTES_NOT_SAVED_MESSAGE : WELCOME_ANSWER_NOT_SAVED_MESSAGE,
+          ),
+        );
         setCanContinueWithoutSaving(true);
       }
     }

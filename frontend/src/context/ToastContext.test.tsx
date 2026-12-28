@@ -18,6 +18,7 @@ import { act, fireEvent, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installManualTimers, passTime } from '../test/fakeTimers';
 import { setPageVisibility } from '../test/pageVisibility';
+import { ApiError } from '../lib/api';
 import { ToastProvider, useToast } from './ToastContext';
 
 /** Duraciones de `components/Toast` (se repiten a propósito: si cambian, el test lo dice). */
@@ -174,6 +175,142 @@ describe('Avisos con la pestaña oculta', () => {
     setPageVisibility('hidden');
     setPageVisibility('visible');
     expect(screen.getByText(/otra pestaña/)).toBe(revealed);
+  });
+});
+
+/**
+ * Incidencia de `qa` (tarea 2): pulsar el corazón varias veces durante la espera de un 429 dejaba cuatro avisos fijos
+ * («espera 44 s», «31 s», «28 s», «25 s»): solo se sustituían los de texto idéntico y los errores no se cierran solos,
+ * así que el primero ya mentía. Ahora un 429 de escrituras personales sustituye al anterior (una sola clave: el
+ * servidor lleva un único contador por usuario), en el sitio, sin mover el foco y anunciándose una vez.
+ */
+describe('Avisos que se sustituyen (misma clave): los 429 de escrituras personales', () => {
+  /** 429 del límite de escrituras personales, con la espera que diga el servidor. */
+  const writesLimited = (seconds: number) =>
+    new ApiError({ status: 429, code: 'RATE_LIMIT_EXCEEDED', message: 'x', retryAfterSeconds: seconds });
+
+  const LIKE = 'No se pudo guardar el «Me gusta» de la película.';
+  const LIST = 'No se pudo añadir la película a tu lista.';
+  const advice = (wait: string) => `Has hecho demasiados cambios en poco tiempo: espera ${wait} y vuelve a intentarlo.`;
+
+  function failWith(error: unknown, fallback: string) {
+    act(() => toast.errorFrom(error, fallback));
+  }
+
+  /** Botón de la página que tenía el foco antes (el corazón, «Mi lista»...). */
+  function pageButton(): HTMLButtonElement {
+    const button = document.createElement('button');
+    button.textContent = 'Me gusta';
+    document.body.prepend(button);
+    return button;
+  }
+
+  it('varios 429 seguidos, de la misma acción o de otra, dejan UN aviso con la última espera', () => {
+    failWith(writesLimited(44), LIKE);
+    failWith(writesLimited(31), LIKE);
+    failWith(writesLimited(28), LIST);
+    failWith(writesLimited(25), LIKE);
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(`${LIKE} ${advice('25 s')}`);
+    expect(alert).not.toHaveTextContent(/44 s|31 s|28 s/);
+    expect(screen.getAllByRole('button', { name: 'Cerrar aviso' })).toHaveLength(1);
+  });
+
+  it('si el aviso sustituido tenía el foco, lo conserva: el mismo botón «Cerrar aviso» sigue enfocado', () => {
+    failWith(writesLimited(44), LIKE);
+    const close = screen.getByRole('button', { name: 'Cerrar aviso' });
+    close.focus();
+
+    failWith(writesLimited(31), LIST);
+
+    expect(screen.getByRole('button', { name: 'Cerrar aviso' })).toBe(close);
+    expect(close).toHaveFocus();
+    expect(screen.getByRole('alert')).toHaveTextContent(`${LIST} ${advice('31 s')}`);
+  });
+
+  it('no roba el foco: quien estaba en la página (el corazón) sigue ahí', () => {
+    const heart = pageButton();
+    heart.focus();
+    failWith(writesLimited(44), LIKE);
+    failWith(writesLimited(31), LIKE);
+
+    expect(heart).toHaveFocus();
+    heart.remove();
+  });
+
+  it('se anuncia una vez: solo el texto entra de nuevo en la región viva; el aviso y su botón no se desmontan', () => {
+    failWith(writesLimited(44), LIKE);
+    const close = screen.getByRole('button', { name: 'Cerrar aviso' });
+    const oldText = screen.getByText(`${LIKE} ${advice('44 s')}`);
+
+    failWith(writesLimited(31), LIKE);
+
+    // Texto nuevo = nodo nuevo insertado en `role="alert"` (eso es lo que anuncia el lector), y una sola vez.
+    const newText = screen.getByText(`${LIKE} ${advice('31 s')}`);
+    expect(newText).not.toBe(oldText);
+    expect(oldText).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toContainElement(newText);
+    expect(screen.getAllByText(new RegExp(LIKE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))).toHaveLength(1);
+    expect(close).toBeInTheDocument();
+  });
+
+  it('otros errores conservan cada uno su aviso, y el 429 de la renovación de sesión (otro límite) no pisa al de escrituras', () => {
+    failWith(writesLimited(44), LIKE);
+    failWith(new ApiError({ status: 429, code: 'RATE_LIMIT_EXCEEDED', message: 'x', retryAfterSeconds: 12, fromSessionRefresh: true }), LIST);
+    failWith(new ApiError({ status: 500, code: 'INTERNAL_ERROR', message: 'Error interno del servidor.' }), LIKE);
+    failWith(new ApiError({ status: 503, code: 'SERVICE_UNAVAILABLE', message: 'Servicio no disponible.' }), LIST);
+
+    expect(screen.getAllByRole('button', { name: 'Cerrar aviso' })).toHaveLength(4);
+    expect(screen.getByText(`${LIKE} ${advice('44 s')}`)).toBeInTheDocument();
+    expect(screen.getByText(`${LIST} Espera 12 s y vuelve a intentarlo.`)).toBeInTheDocument();
+  });
+
+  it('el aviso sustituido cuenta como reciente: al llenarse la pila se descarta otro más antiguo, no él', () => {
+    failWith(writesLimited(44), LIKE);
+    show('error', 'Fallo A');
+    show('error', 'Fallo B');
+    show('error', 'Fallo C');
+    failWith(writesLimited(20), LIKE); // sustituye en el sitio (primera posición), pero es el más reciente
+    show('error', 'Fallo D');
+
+    expect(screen.queryByText('Fallo A')).not.toBeInTheDocument();
+    expect(screen.getByText(`${LIKE} ${advice('20 s')}`)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Cerrar aviso' })).toHaveLength(4);
+  });
+
+  it('con `key` explícita, un aviso de otro tipo sustituye al anterior (cambia de región viva)', () => {
+    act(() => toast.error('No se pudo vaciar tu lista.', { key: 'vaciar' }));
+    act(() => toast.success('Tu lista se ha vaciado.', { key: 'vaciar' }));
+
+    expect(screen.queryByText('No se pudo vaciar tu lista.')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Tu lista se ha vaciado.');
+  });
+
+  it('un aviso de la página no se sustituye en el sitio con un diálogo abierto: el nuevo nace dentro del diálogo', () => {
+    failWith(writesLimited(44), LIKE);
+    const dialog = document.createElement('div');
+    document.body.append(dialog);
+    act(() => toast.registerHost(dialog));
+
+    failWith(writesLimited(31), LIKE);
+
+    expect(dialog).toHaveTextContent(`${LIKE} ${advice('31 s')}`);
+    expect(screen.queryByText(`${LIKE} ${advice('44 s')}`)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Cerrar aviso' })).toHaveLength(1);
+    act(() => toast.registerHost(null));
+    dialog.remove();
+  });
+
+  it('un aviso de éxito repetido (mismo texto) vuelve a durar sus 5 s completos', () => {
+    show('success', 'Guardado');
+    passTime(4000);
+    show('success', 'Guardado');
+
+    passTime(INFO_MS - 1);
+    expect(screen.getByText('Guardado')).toBeInTheDocument();
+    passTime(1);
+    expect(screen.queryByText('Guardado')).not.toBeInTheDocument();
   });
 });
 

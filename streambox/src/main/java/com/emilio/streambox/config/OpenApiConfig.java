@@ -2,6 +2,7 @@ package com.emilio.streambox.config;
 
 import com.emilio.streambox.security.AuthCookieService;
 import com.emilio.streambox.security.JwtAuthenticationFilter;
+import com.emilio.streambox.security.ratelimit.RateLimitProperties;
 
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -140,5 +141,23 @@ public class OpenApiConfig {
     @Bean
     public AvatarOpenApiCustomizer avatarOpenApiCustomizer() {
         return new AvatarOpenApiCustomizer();
+    }
+
+    /**
+     * Documenta el 429 del límite de escrituras personales en las operaciones
+     * no seguras de {@code /api/users/me} (salvo el cambio de contraseña).
+     *
+     * <p>
+     * Recibe la configuración de los límites para publicar la cifra real del
+     * servidor en lugar de una copia escrita a mano.
+     * </p>
+     *
+     * @param rateLimits límites configurados ({@code streambox.security.rate-limit.*})
+     * @return customizer que springdoc aplica al generar {@code /v3/api-docs}
+     */
+    @Bean
+    public UserWriteRateLimitOpenApiCustomizer userWriteRateLimitOpenApiCustomizer(
+            RateLimitProperties rateLimits) {
+        return new UserWriteRateLimitOpenApiCustomizer(rateLimits.userWrites());
     }
 }

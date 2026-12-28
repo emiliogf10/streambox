@@ -180,7 +180,7 @@ describe('useLikes: varios cambios', () => {
     expect(await screen.findByText(/El servidor ha tenido un problema/)).toBeInTheDocument();
   });
 
-  it('un 429 al dar «Me gusta» se deshace y dice cuándo reintentar', async () => {
+  it('un 429 al dar «Me gusta» se deshace y dice qué no se guardó, por qué y cuándo reintentar', async () => {
     const { result } = await renderLoaded({}, {
       'PUT /api/users/me/likes/movies/2': () =>
         errorResponse(429, 'RATE_LIMIT_EXCEEDED', 'Demasiadas peticiones', {}, { 'Retry-After': '30' }),
@@ -189,6 +189,26 @@ describe('useLikes: varios cambios', () => {
     await act(() => result.current.likes.toggle('movie', m2));
 
     expect(result.current.likes.isLiked(2, 'movie')).toBe(false);
-    expect(await screen.findByText('Demasiados intentos. Inténtalo de nuevo en 30 s.')).toBeInTheDocument();
+    // Antes decía solo «Demasiados intentos…»: sin saber qué había fallado y como si fuera una contraseña.
+    expect(
+      await screen.findByText(
+        'No se pudo guardar el «Me gusta» de la película. Has hecho demasiados cambios en poco tiempo: espera 30 s y vuelve a intentarlo.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('un 429 al quitar el «Me gusta» de una serie, sin Retry-After, pide esperar «unos instantes»', async () => {
+    const { result } = await renderLoaded({ series: [s5] }, {
+      'DELETE /api/users/me/likes/series/5': () => errorResponse(429, 'RATE_LIMIT_EXCEEDED', 'Demasiadas peticiones'),
+    });
+
+    await act(() => result.current.likes.toggle('series', s5));
+
+    expect(result.current.likes.isLiked(5, 'series')).toBe(true);
+    expect(
+      await screen.findByText(
+        'No se pudo quitar el «Me gusta» de la serie. Has hecho demasiados cambios en poco tiempo: espera unos instantes y vuelve a intentarlo.',
+      ),
+    ).toBeInTheDocument();
   });
 });

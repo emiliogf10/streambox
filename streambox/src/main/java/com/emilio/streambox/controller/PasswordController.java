@@ -88,10 +88,11 @@ public class PasswordController {
                     + "validationErrors: currentPassword vacía o de más de 1024 caracteres; newPassword que no "
                     + "cumple la política (12 a 64 caracteres, como mucho 72 bytes, no común, sin el nombre de "
                     + "usuario ni la parte del email anterior a la @) o igual a la actual. Los errores de la "
-                    + "política no gastan intento"),
+                    + "política no gastan ninguno de los 5 fallos (sí cuentan en el tope de 10 intentos)"),
             @ApiResponse(responseCode = "401", description = "El usuario no está autenticado"),
             @ApiResponse(responseCode = "429", description = "Código RATE_LIMIT_EXCEEDED: demasiados intentos "
-                    + "con la contraseña actual incorrecta (5 cada 15 minutos por cuenta); la cabecera "
+                    + "de cambiar la contraseña (10 cada 15 minutos por cuenta, sea cual sea el resultado) o "
+                    + "demasiados con la contraseña actual incorrecta (5 cada 15 minutos). La cabecera "
                     + "Retry-After indica los segundos que hay que esperar. No bloquea el login")
     })
     public void changePassword(

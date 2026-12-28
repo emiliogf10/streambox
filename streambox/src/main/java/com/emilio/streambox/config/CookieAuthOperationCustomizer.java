@@ -194,8 +194,10 @@ public class CookieAuthOperationCustomizer implements GlobalOperationCustomizer 
      * Copia las respuestas insertando la nueva en su sitio por código (antes
      * del primer código mayor), para que el 403 no quede detrás del 404 o el
      * 409 en el documento. Conserva las extensiones de la colección original.
+     * Visible en el paquete porque {@link UserWriteRateLimitOpenApiCustomizer}
+     * inserta su 429 con el mismo criterio.
      */
-    private static ApiResponses withResponseInOrder(ApiResponses responses, String code, ApiResponse response) {
+    static ApiResponses withResponseInOrder(ApiResponses responses, String code, ApiResponse response) {
 
         ApiResponses ordered = new ApiResponses();
         boolean inserted = false;

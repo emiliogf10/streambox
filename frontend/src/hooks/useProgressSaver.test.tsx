@@ -216,6 +216,79 @@ describe('useProgressSaver: fallos', () => {
   });
 });
 
+describe('useProgressSaver: 429 con Retry-After (límite de escrituras personales)', () => {
+  /**
+   * Primer `PUT`: 429 con `Retry-After: 60`; los siguientes, bien. Se falsea
+   * también `performance` (el hook mide la espera con `performance.now()`), así
+   * que el tiempo de la espera solo pasa con `advanceTimersByTime`.
+   */
+  async function renderAfterLimitedSave() {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance'] });
+    let calls = 0;
+    routeFetch(fetchMock, {
+      [MOVIE_PUT]: () => {
+        calls += 1;
+        return calls === 1
+          ? errorResponse(429, 'RATE_LIMIT_EXCEEDED', 'Demasiadas peticiones', {}, { 'Retry-After': '60' })
+          : noContentResponse();
+      },
+    });
+    const hook = renderSaver();
+    video.play(12);
+    video.pause();
+    await vi.waitFor(() => expect(savedBodies()).toHaveLength(1));
+    await act(async () => {});
+    return hook;
+  }
+
+  it('no vuelve a enviar hasta que pasa la espera; después manda la posición de ese momento, sin avisos', async () => {
+    await renderAfterLimitedSave();
+
+    // Dentro de la espera: ni el guardado periódico ni la pausa envían (fallarían otra vez y alargarían el bloqueo).
+    video.play(5);
+    act(() => vi.advanceTimersByTime(15_000));
+    video.pause();
+    act(() => vi.advanceTimersByTime(30_000));
+    expect(savedBodies()).toHaveLength(1);
+
+    // Pasada la espera, el siguiente guardado periódico sale con la posición actual.
+    act(() => vi.advanceTimersByTime(15_000));
+    video.play(1);
+    act(() => vi.advanceTimersByTime(15_000));
+
+    expect(savedBodies()).toEqual([
+      { positionSeconds: 12, durationSeconds: 120 },
+      { positionSeconds: 18, durationSeconds: 120 },
+    ]);
+  });
+
+  it('cerrar el reproductor DURANTE la espera no envía la despedida (fallaría y no se puede aplazar)', async () => {
+    const { unmount } = await renderAfterLimitedSave();
+    video.play(5);
+
+    unmount();
+
+    expect(savedBodies()).toHaveLength(1);
+  });
+
+  it('cerrar el reproductor DESPUÉS de la espera sí guarda la despedida, con `keepalive`', async () => {
+    const { unmount } = await renderAfterLimitedSave();
+    video.play(5);
+    video.pause(); // dentro de la espera: no se envía
+    // En pausa no hay guardados periódicos: lo único que sale tras la espera es la despedida.
+    act(() => vi.advanceTimersByTime(61_000));
+    video.play(3);
+
+    unmount();
+
+    expect(savedBodies()).toEqual([
+      { positionSeconds: 12, durationSeconds: 120 },
+      { positionSeconds: 20, durationSeconds: 120 },
+    ]);
+    expect(lastPutInit()?.keepalive).toBe(true);
+  });
+});
+
 describe('useProgressSaver: caché', () => {
   it('escribe el progreso del episodio y descarta «Seguir viendo» y el progreso de su serie', async () => {
     const continueWatching: ContinueWatchingItem[] = [];

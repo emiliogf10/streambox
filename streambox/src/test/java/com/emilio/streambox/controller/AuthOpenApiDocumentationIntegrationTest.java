@@ -122,6 +122,22 @@ class AuthOpenApiDocumentationIntegrationTest {
     }
 
     /**
+     * El esquema común también debe mencionar el límite general de escrituras
+     * personales ({@code UserWriteRateLimitingFilter}): sin esa frase, quien
+     * lea solo la descripción de {@code code} creería que un 429 en
+     * {@code /api/users/me/**} solo puede venir del cambio de contraseña.
+     */
+    @Test
+    void elCodigoRateLimitExceededIncluyeLasEscriturasPersonales() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(SCHEMAS + ".ErrorResponse.properties.code.description").value(
+                        containsString("o demasiadas escrituras personales de la misma cuenta (60 por "
+                                + "minuto en las peticiones no seguras de /api/users/me y lo que cuelga de "
+                                + "ella, salvo PUT /api/users/me/password)")));
+    }
+
+    /**
      * Las cookies que leen login, refresh y logout siguen documentadas como
      * parámetros {@code in: cookie} opcionales. Ya no se declaran con
      * {@code @CookieValue} (decodificaba el valor y un {@code %} mal formado

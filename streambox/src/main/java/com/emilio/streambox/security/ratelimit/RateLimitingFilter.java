@@ -417,7 +417,7 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         }
         String ip = ClientAddress.counterKey(request.getRemoteAddr());
         if (!counter.tryAcquire(ip, rule.maxRequests())) {
-            reject(request, response, counter.retryAfter(ip));
+            reject(errorWriter, request, response, counter.retryAfter(ip));
             return false;
         }
         return true;
@@ -486,7 +486,24 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         return value != null && !value.isBlank();
     }
 
-    private void reject(
+    /**
+     * Responde 429 {@code RATE_LIMIT_EXCEEDED} en JSON con la cabecera
+     * {@code Retry-After} en segundos (redondeada hacia arriba y como mínimo
+     * 1, para que el cliente nunca reintente antes de tiempo).
+     *
+     * <p>
+     * Estática y de paquete porque {@link UserWriteRateLimitingFilter} da la
+     * misma respuesta: así el frontend trata igual cualquier 429 de límite.
+     * </p>
+     *
+     * @param errorWriter escritor de respuestas de error de seguridad
+     * @param request     petición rechazada
+     * @param response    respuesta donde se escribe el error
+     * @param retryAfter  tiempo hasta que vuelva a haber hueco
+     * @throws IOException si no se puede escribir la respuesta
+     */
+    static void reject(
+            SecurityErrorResponseWriter errorWriter,
             HttpServletRequest request,
             HttpServletResponse response,
             Duration retryAfter) throws IOException {

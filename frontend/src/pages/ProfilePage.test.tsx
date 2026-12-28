@@ -563,6 +563,23 @@ describe('ProfilePage: cambiar el nombre', () => {
     expect(screen.queryByRole('textbox', { name: 'Nuevo nombre de usuario' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cambiar nombre' })).toHaveFocus();
   });
+
+  it('429 del límite de escrituras: dice qué no se ha hecho y cuánto esperar, con el formulario abierto', async () => {
+    const user = renderProfile({
+      extra: { [PATCH_ME]: () => errorResponse(429, 'RATE_LIMIT_EXCEEDED', 'x', {}, { 'Retry-After': '20' }) },
+    });
+    await findName('ana');
+
+    await changeName(user, 'beto');
+
+    expectFocusedFormAlert(
+      await screen.findByText(
+        'No se ha cambiado tu nombre de usuario. Has hecho demasiados cambios en poco tiempo: espera 20 s y vuelve a intentarlo.',
+      ),
+    );
+    expect(screen.getByRole('textbox', { name: 'Nuevo nombre de usuario' })).toHaveValue('beto');
+    expectSessionStillOpen();
+  });
 });
 
 describe('ProfilePage: icono de perfil', () => {
@@ -728,7 +745,8 @@ describe('ProfilePage: icono de perfil', () => {
     [
       '429',
       () => errorResponse(429, 'RATE_LIMIT_EXCEEDED', 'x', {}, { 'Retry-After': '30' }),
-      /Demasiados intentos\. Inténtalo de nuevo en 30 s\./,
+      // Con contexto (qué no se ha hecho) y sin «Demasiados intentos», que suena a contraseña fallida.
+      'No se ha cambiado tu icono de perfil. Has hecho demasiados cambios en poco tiempo: espera 30 s y vuelve a intentarlo.',
     ],
   ] as const)('%s: lo dice en el formulario, que sigue abierto con la opción marcada para reintentar', async (_, answer, text) => {
     const user = renderProfile({ extra: { [PATCH_ME]: answer } });
@@ -965,6 +983,48 @@ describe('ProfilePage: cambiar la contraseña', () => {
       expect(submitButton()).toHaveTextContent('Cambiar contraseña');
       expectButtonAvailable(submitButton());
       expect(screen.queryByText(/Demasiados intentos/)).not.toBeInTheDocument();
+      expectSessionStillOpen();
+    });
+
+    it('el 429 de esta ruta habla de intentos de cambiar la contraseña, sin culpar a la contraseña actual ni usar el texto de escrituras', async () => {
+      // Contrato: PUT /api/users/me/password tiene dos límites con el mismo 429 RATE_LIMIT_EXCEEDED (5 fallos de la
+      // contraseña actual y 10 intentos en total cada 15 minutos), así que el texto no puede afirmar cuál saltó. Y no
+      // comparte el límite general de escrituras personales: el «demasiados cambios en poco tiempo» sería falso.
+      const user = renderProfile({
+        extra: {
+          [PUT_PASSWORD]: () => errorResponse(429, 'RATE_LIMIT_EXCEEDED', 'x', {}, { 'Retry-After': '40' }),
+        },
+        events: { delay: null },
+      });
+      await findName('ana');
+
+      await fillPasswordForm(user);
+      await user.click(submitButton());
+
+      expectFocusedFormAlert(
+        await screen.findByText('Demasiados intentos de cambiar la contraseña. Podrás volver a intentarlo en 40 s.'),
+      );
+      expectButtonUnavailable(screen.getByRole('button', { name: 'Reintentar en 40 s' }));
+      expect(screen.queryByText(/demasiados cambios en poco tiempo/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/incorrecta/)).not.toBeInTheDocument();
+      expectSessionStillOpen();
+    });
+
+    it('sin Retry-After: pide intentarlo más tarde y no bloquea el botón con una cuenta atrás inventada', async () => {
+      const user = renderProfile({
+        extra: { [PUT_PASSWORD]: () => errorResponse(429, 'RATE_LIMIT_EXCEEDED', 'x') },
+        events: { delay: null },
+      });
+      await findName('ana');
+
+      await fillPasswordForm(user);
+      await user.click(submitButton());
+
+      expectFocusedFormAlert(
+        await screen.findByText('Demasiados intentos de cambiar la contraseña. Inténtalo de nuevo más tarde.'),
+      );
+      expect(submitButton()).toHaveTextContent('Cambiar contraseña');
+      expectButtonAvailable(submitButton());
       expectSessionStillOpen();
     });
   });

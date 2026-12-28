@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, apiFetch, currentSessionKey, getErrorMessage } from '../lib/api';
+import { ApiError, apiFetch, currentSessionKey, getErrorMessage, rateLimitAdvice, rateLimitToastKey } from '../lib/api';
 import { fetchTitleLists } from '../lib/titleLists';
 import type { TitleKind, TitleLists } from '../lib/titleLists';
 import { loadStatusOf } from '../lib/queryClient';
@@ -355,7 +355,11 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
     // Una sesión caducada ya tiene su propio aviso (y lleva al login): no se añade otro.
     if (!(failure instanceof ApiError && failure.sessionExpired)) {
       const [done, pending] = moviesCleared ? ['las películas', 'las series'] : ['las series', 'las películas'];
-      showToast(() => toast.error(`Se han quitado ${done} de tu lista, pero no ${pending}. ${getErrorMessage(failure)}`));
+      // Ante un 429, el motivo es la espera (no el «Demasiados intentos» genérico): ver `rateLimitAdvice`.
+      const reason = rateLimitAdvice(failure) ?? getErrorMessage(failure);
+      // Con la clave del límite (si es un 429), sustituye a cualquier otro aviso de espera en vez de contradecirlo.
+      const message = `Se han quitado ${done} de tu lista, pero no ${pending}. ${reason}`;
+      showToast(() => toast.error(message, { key: rateLimitToastKey(failure) }));
     }
     return false;
   }, [queryClient, toast]);

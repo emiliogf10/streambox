@@ -73,6 +73,11 @@ interface ToastProps {
  *
  * El botón «Cerrar aviso» mide 44 px de lado en móvil (zona táctil mínima) sin
  * agrandar el aviso: el margen negativo compensa el relleno.
+ *
+ * **Texto sustituido** (`toast.version`, ver `ToastProvider`): solo se vuelve a
+ * montar el párrafo del mensaje. Su inserción en la región viva se anuncia una
+ * vez, entra con el mismo fundido, la cuenta atrás vuelve a empezar entera y el
+ * botón (con el foco, si lo tenía) no se toca.
  */
 export function Toast({ toast, onDismiss, closeRef }: ToastProps) {
   const [paused, setPaused] = useState(false);
@@ -80,8 +85,16 @@ export function Toast({ toast, onDismiss, closeRef }: ToastProps) {
   const remainingMs = useRef(DURATION_MS[toast.type]);
   const { icon: Icon, iconClass, label } = STYLES[toast.type];
   const counting = !paused && pageVisible;
+  const version = toast.version ?? 0;
+  /** Última `version` con la que se programó la cuenta atrás: al cambiar, el aviso es «nuevo» y dura entero. */
+  const countedVersion = useRef(version);
 
   useEffect(() => {
+    // Texto sustituido (ver `ToastProvider`): se cuenta otra vez la duración completa, como si acabara de llegar.
+    if (countedVersion.current !== version) {
+      countedVersion.current = version;
+      remainingMs.current = DURATION_MS[toast.type];
+    }
     if (!counting || remainingMs.current === null) return;
     const startedAt = Date.now();
     const timer = setTimeout(() => onDismiss(toast.id), remainingMs.current);
@@ -93,7 +106,7 @@ export function Toast({ toast, onDismiss, closeRef }: ToastProps) {
         remainingMs.current = Math.max(0, remainingMs.current - (Date.now() - startedAt));
       }
     };
-  }, [counting, toast.id, onDismiss]);
+  }, [counting, toast.id, toast.type, version, onDismiss]);
 
   /** Fin de la pausa por puntero o foco: la cuenta atrás vuelve a empezar entera (como siempre). */
   const resume = () => {
@@ -110,7 +123,12 @@ export function Toast({ toast, onDismiss, closeRef }: ToastProps) {
       onBlur={resume}
     >
       <Icon aria-hidden="true" className={`mt-0.5 size-5 shrink-0 ${iconClass}`} />
-      <p className="flex-1 text-sm leading-snug text-white">
+      {/* `key={version}`: al sustituirse el texto se inserta un párrafo nuevo (se anuncia una vez y entra con un
+          fundido) mientras el resto del aviso, con su botón y el foco que pueda tener, sigue siendo el mismo. */}
+      <p
+        key={version}
+        className="flex-1 text-sm leading-snug text-white transition-opacity duration-250 ease-out-strong starting:opacity-0"
+      >
         <span className="sr-only">{label}: </span>
         {toast.message}
       </p>

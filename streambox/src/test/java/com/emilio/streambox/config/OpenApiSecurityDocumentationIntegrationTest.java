@@ -155,10 +155,12 @@ class OpenApiSecurityDocumentationIntegrationTest {
 
         assertTrue(responses.path("403").path("description").asString().startsWith("Código CSRF_REJECTED"),
                 responses::toString);
-        // Queda en su sitio (401, 403, 404), no al final del documento.
+        // Queda en su sitio (401, 403, 404), no al final del documento. El
+        // 429 es el del límite de escrituras personales
+        // (UserWriteRateLimitOpenApiCustomizer).
         List<String> codes = new ArrayList<>();
         responses.propertyNames().forEach(codes::add);
-        assertEquals(List.of("204", "401", "403", "404", "409"), codes);
+        assertEquals(List.of("204", "401", "403", "404", "409", "429"), codes);
     }
 
     /**

@@ -6,8 +6,9 @@ import { FormAlert } from '../FormAlert';
 import { UserAvatar } from '../UserAvatar';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { ApiError, apiFetch, getErrorMessage } from '../../lib/api';
+import { ApiError, actionErrorMessage, apiFetch } from '../../lib/api';
 import { AVATARS, INITIAL_AVATAR_LABEL, avatarChangedMessage, avatarLabel, isAvatarKey } from '../../lib/avatars';
+import { AVATAR_NOT_CHANGED_MESSAGE } from '../../lib/profile';
 import type { AvatarKey } from '../../lib/avatars';
 import type { UpdateProfileRequest, User } from '../../lib/types';
 
@@ -104,7 +105,7 @@ export function AvatarForm({ id, username, currentAvatar, onClose }: AvatarFormP
         setFieldError(error.validationErrors.avatar);
         focusCheckedOption(fieldsetRef.current);
       } else {
-        setFormError(getErrorMessage(error));
+        setFormError(actionErrorMessage(error, AVATAR_NOT_CHANGED_MESSAGE));
       }
     } finally {
       setSubmitting(false);

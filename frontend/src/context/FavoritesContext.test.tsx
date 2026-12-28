@@ -613,6 +613,84 @@ describe('useFavorites: series', () => {
       expect(result.current.series).toEqual([]);
       expect(screen.getByText(/^Se han quitado las series de tu lista, pero no las películas\./)).toBeInTheDocument();
     });
+
+    it('si una falla por el límite de escrituras (429): dice qué se quitó, qué no y cuánto esperar', async () => {
+      const { result } = await renderLoaded([m1], [s1], {
+        'DELETE /api/users/me/favorites': () => noContentResponse(),
+        'DELETE /api/users/me/favorites/series': () =>
+          errorResponse(429, 'RATE_LIMIT_EXCEEDED', 'x', {}, { 'Retry-After': '25' }),
+      });
+
+      await act(async () => {
+        await result.current.clear();
+      });
+
+      expect(result.current.series.map((s) => s.id)).toEqual([1]);
+      expect(
+        screen.getByText(
+          'Se han quitado las películas de tu lista, pero no las series. Has hecho demasiados cambios en poco tiempo: espera 25 s y vuelve a intentarlo.',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('si fallan las dos por el límite (429): «No se pudo vaciar tu lista» con la espera', async () => {
+      const limited = () => errorResponse(429, 'RATE_LIMIT_EXCEEDED', 'x', {}, { 'Retry-After': '25' });
+      const { result } = await renderLoaded([m1], [s1], {
+        'DELETE /api/users/me/favorites': limited,
+        'DELETE /api/users/me/favorites/series': limited,
+      });
+
+      await act(async () => {
+        await result.current.clear();
+      });
+
+      expect(
+        screen.getByText(
+          'No se pudo vaciar tu lista. Has hecho demasiados cambios en poco tiempo: espera 25 s y vuelve a intentarlo.',
+        ),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it('un 429 al añadir una serie se deshace y dice qué no se hizo y cuánto esperar', async () => {
+    const { result } = await renderLoaded([m1], [], {
+      'POST /api/users/me/favorites/series/2': () =>
+        errorResponse(429, 'RATE_LIMIT_EXCEEDED', 'x', {}, { 'Retry-After': '10' }),
+    });
+
+    await act(() => result.current.toggleSeries(s2));
+
+    expect(result.current.series).toEqual([]);
+    expect(
+      await screen.findByText(
+        'No se pudo añadir la serie a tu lista. Has hecho demasiados cambios en poco tiempo: espera 10 s y vuelve a intentarlo.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('los 429 seguidos (vaciado a medias y luego añadir) dejan UN aviso con la última espera, no varias que se contradicen', async () => {
+    // Incidencia de qa: cada 429 apilaba su aviso fijo con un número distinto. El servidor lleva un único contador.
+    const { result } = await renderLoaded([m1], [s1], {
+      'DELETE /api/users/me/favorites': () => noContentResponse(),
+      'DELETE /api/users/me/favorites/series': () =>
+        errorResponse(429, 'RATE_LIMIT_EXCEEDED', 'x', {}, { 'Retry-After': '25' }),
+      'POST /api/users/me/favorites/series/2': () =>
+        errorResponse(429, 'RATE_LIMIT_EXCEEDED', 'x', {}, { 'Retry-After': '18' }),
+    });
+
+    await act(async () => {
+      await result.current.clear();
+    });
+    expect(screen.getByText(/^Se han quitado las películas de tu lista, pero no las series\./)).toBeInTheDocument();
+
+    await act(() => result.current.toggleSeries(s2));
+
+    const latest = await screen.findByText(
+      'No se pudo añadir la serie a tu lista. Has hecho demasiados cambios en poco tiempo: espera 18 s y vuelve a intentarlo.',
+    );
+    expect(screen.getByRole('alert')).toContainElement(latest);
+    expect(screen.queryByText(/espera 25 s/)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Cerrar aviso' })).toHaveLength(1);
   });
 });
 

@@ -5,8 +5,8 @@ import { FormAlert } from '../FormAlert';
 import { FormField } from '../FormField';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { ApiError, apiFetch, getErrorMessage } from '../../lib/api';
-import { usernameChangedMessage } from '../../lib/profile';
+import { ApiError, actionErrorMessage, apiFetch } from '../../lib/api';
+import { USERNAME_NOT_CHANGED_MESSAGE, usernameChangedMessage } from '../../lib/profile';
 import type { UpdateProfileRequest, User } from '../../lib/types';
 import { USERNAME_MAX, USERNAME_MIN, normalizeUsername, usernameError } from '../../lib/validation';
 
@@ -87,7 +87,7 @@ export function UsernameForm({ id, currentUsername, onClose }: UsernameFormProps
       } else if (error instanceof ApiError && error.validationErrors?.username) {
         showFieldError(error.validationErrors.username);
       } else {
-        setFormError(getErrorMessage(error));
+        setFormError(actionErrorMessage(error, USERNAME_NOT_CHANGED_MESSAGE));
       }
     } finally {
       setSubmitting(false);

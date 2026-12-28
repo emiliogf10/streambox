@@ -23,6 +23,7 @@ import com.emilio.streambox.security.body.RequestBodyLimitProperties;
 import com.emilio.streambox.security.body.RequestBodySizeLimitFilter;
 import com.emilio.streambox.security.ratelimit.RateLimitProperties;
 import com.emilio.streambox.security.ratelimit.RateLimitingFilter;
+import com.emilio.streambox.security.ratelimit.UserWriteRateLimitingFilter;
 
 import io.micrometer.observation.ObservationRegistry;
 import jakarta.servlet.DispatcherType;
@@ -272,6 +273,15 @@ public class SecurityConfig {
          * del que pone las cabeceras de seguridad, para que el 413 también las
          * lleve. Se crea aquí y no como {@code @Bean} para que Spring Boot no
          * lo registre además como filtro de servlet (ver su Javadoc).</li>
+         * <li>Registra {@link UserWriteRateLimitingFilter} (escrituras de
+         * {@code /api/users/me/**} por usuario, salvo el {@code PUT} de
+         * {@value #PASSWORD_PATH}; 429 al pasar de
+         * {@code streambox.security.rate-limit.user-writes}) <b>justo después
+         * de</b> {@link JwtAuthenticationFilter}: necesita el usuario que deja
+         * ese filtro, y así una escritura sin la cabecera CSRF ya se ha
+         * rechazado con 403 y no gasta el presupuesto (otra web no puede
+         * agotárselo a la víctima). Tampoco es un {@code @Bean}, por lo mismo
+         * que el anterior.</li>
          * </ul>
          *
          * @param http                       objeto utilizado para configurar la seguridad
@@ -283,7 +293,11 @@ public class SecurityConfig {
          * @param authenticationEntryPoint   401 en JSON
          * @param accessDeniedHandler        403 en JSON
          * @param requestBodyLimitProperties tamaño máximo del cuerpo de las peticiones
-         * @param errorWriter                escritor de errores JSON (el 413 del límite del cuerpo)
+         * @param errorWriter                escritor de errores JSON (el 413 del límite del cuerpo
+         *                                   y el 429 de las escrituras por usuario)
+         * @param rateLimitProperties        límites configurados (el de escrituras por usuario)
+         * @param clock                      reloj de la aplicación
+         * @param matcherBuilder             constructor de matchers de rutas de la aplicación
          * @return cadena de filtros de seguridad configurada
          * @throws Exception si se produce un error durante la configuración
          */
@@ -295,7 +309,10 @@ public class SecurityConfig {
                         JwtAuthenticationEntryPoint authenticationEntryPoint,
                         JwtAccessDeniedHandler accessDeniedHandler,
                         RequestBodyLimitProperties requestBodyLimitProperties,
-                        SecurityErrorResponseWriter errorWriter) throws Exception {
+                        SecurityErrorResponseWriter errorWriter,
+                        RateLimitProperties rateLimitProperties,
+                        Clock clock,
+                        ObjectProvider<PathPatternRequestMatcher.Builder> matcherBuilder) throws Exception {
 
                 http
                                 // CSRF de Spring desactivado A PROPÓSITO (CodeQL lo marca como
@@ -523,6 +540,18 @@ public class SecurityConfig {
                                 // antes de validar el token.
                                 .addFilterBefore(
                                                 rateLimitingFilter,
+                                                JwtAuthenticationFilter.class)
+
+                                // Límite de escrituras personales por usuario: después
+                                // del JWT (necesita el usuario y llega cuando ya se ha
+                                // rechazado la escritura sin cabecera CSRF).
+                                .addFilterAfter(
+                                                new UserWriteRateLimitingFilter(
+                                                                rateLimitProperties,
+                                                                clock,
+                                                                errorWriter,
+                                                                matcherBuilder.getIfAvailable(
+                                                                                PathPatternRequestMatcher::withDefaults)),
                                                 JwtAuthenticationFilter.class)
 
                                 // Tope del cuerpo: antes que el límite por IP, el JWT

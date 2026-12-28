@@ -225,6 +225,26 @@ describe('FavoriteGenresSection: editar', () => {
     expect(within(section()).getByRole('group', { name: 'Elige entre 3 y 5 géneros' })).toBeInTheDocument();
   });
 
+  it('429 al guardar (límite de escrituras): dice que no se guardaron y cuánto esperar, con el editor abierto', async () => {
+    const { user, section } = renderSection({
+      mine: [accion, comedia, drama],
+      routes: {
+        [SAVE_FAVORITE_GENRES]: () => errorResponse(429, 'RATE_LIMIT_EXCEEDED', 'x', {}, { 'Retry-After': '20' }),
+      },
+    });
+    await user.click(await within(section()).findByRole('button', { name: 'Editar' }));
+    await within(section()).findByRole('group', { name: 'Elige entre 3 y 5 géneros' });
+
+    await user.click(within(section()).getByRole('button', { name: 'Guardar' }));
+
+    expect(
+      await within(section()).findByText(
+        'No se han guardado tus gustos. Has hecho demasiados cambios en poco tiempo: espera 20 s y vuelve a intentarlo.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(section()).getByRole('group', { name: 'Elige entre 3 y 5 géneros' })).toBeInTheDocument();
+  });
+
   /**
    * El texto habla de títulos VISIBLES: un ADMIN puede tener series con género
    * pero sin episodios (las ve en el panel), y «aún no hay películas ni series
@@ -321,5 +341,24 @@ describe('FavoriteGenresSection: quitar', () => {
     expect(await within(dialog).findByText('El servidor ha tenido un problema. Inténtalo de nuevo en unos minutos.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
     expect(within(section()).getByText('Acción')).toBeInTheDocument();
+  });
+
+  it('429 al quitarlos (límite de escrituras): dentro del diálogo, qué no se hizo y cuánto esperar', async () => {
+    const { user, section } = renderSection({
+      mine: [accion, drama, fantasia],
+      routes: {
+        [SAVE_FAVORITE_GENRES]: () => errorResponse(429, 'RATE_LIMIT_EXCEEDED', 'x', {}, { 'Retry-After': '20' }),
+      },
+    });
+    await user.click(await within(section()).findByRole('button', { name: 'Quitar mis gustos' }));
+    const dialog = await screen.findByRole('alertdialog', { name: '¿Quitar tus gustos?' });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Quitar mis gustos' }));
+
+    expect(
+      await within(dialog).findByText(
+        'No se han quitado tus gustos. Has hecho demasiados cambios en poco tiempo: espera 20 s y vuelve a intentarlo.',
+      ),
+    ).toBeInTheDocument();
   });
 });

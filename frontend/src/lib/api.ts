@@ -9,6 +9,7 @@
  */
 import { SESSION_ENDED } from './sessionMessages';
 import type { ApiErrorBody } from './types';
+import { formatWaitTime } from './utils';
 
 /** Prefijo común de todos los endpoints (el proxy de Vite lo envía al backend). */
 const API_URL = '/api';
@@ -22,6 +23,7 @@ interface ApiErrorInit {
   validationErrors?: Record<string, string>;
   remainingAttempts?: number;
   sessionExpired?: boolean;
+  fromSessionRefresh?: boolean;
 }
 
 /**
@@ -52,6 +54,13 @@ export class ApiError extends Error {
    * lo ignora en silencio: el aviso "sesión caducada" se muestra una sola vez.
    */
   readonly sessionExpired: boolean;
+  /**
+   * `true` si el error no es de la petición en sí sino de la renovación de la
+   * sesión que hizo falta antes de repetirla (`POST /auth/refresh`, con su propio
+   * límite por IP). Sirve para no culpar al usuario de un 429 que no ha causado
+   * (ver {@link rateLimitAdvice}).
+   */
+  readonly fromSessionRefresh: boolean;
 
   constructor(init: ApiErrorInit) {
     super(init.message);
@@ -62,6 +71,7 @@ export class ApiError extends Error {
     this.validationErrors = init.validationErrors;
     this.remainingAttempts = init.remainingAttempts;
     this.sessionExpired = init.sessionExpired ?? false;
+    this.fromSessionRefresh = init.fromSessionRefresh ?? false;
   }
 }
 
@@ -383,7 +393,7 @@ async function requestRefresh(): Promise<RefreshOutcome> {
   // Cualquier 401 (el contrato dice `SESSION_EXPIRED`) es «no hay sesión que renovar».
   if (res.status === 401) return { kind: 'expired' };
   const parsed = text.trim() === '' ? undefined : tryParseJson(text);
-  return { kind: 'failed', error: buildApiError(res, parsed, true) };
+  return { kind: 'failed', error: buildApiError(res, parsed, true, true) };
 }
 
 /**
@@ -502,7 +512,7 @@ const UNREACHABLE_STATUSES = new Set([502, 503, 504]);
  * operación. Si el cuerpo trae `code`, sí respondió la API (p. ej. un 503 propio)
  * y se trata como cualquier otro 5xx. Se decide por `status` y `code`, nunca por el texto.
  */
-function buildApiError(res: Response, body: unknown, isPublic: boolean): ApiError {
+function buildApiError(res: Response, body: unknown, isPublic: boolean, fromSessionRefresh = false): ApiError {
   const errorBody: Partial<ApiErrorBody> = isRecord(body) ? (body as Partial<ApiErrorBody>) : {};
   const status = res.status;
   const retryAfterSeconds = parseRetryAfter(res.headers.get('Retry-After'));
@@ -537,6 +547,7 @@ function buildApiError(res: Response, body: unknown, isPublic: boolean): ApiErro
       : undefined,
     remainingAttempts: parseRemainingAttempts(errorBody.remainingAttempts),
     sessionExpired: status === 401 && !isPublic,
+    fromSessionRefresh,
   });
 }
 
@@ -712,4 +723,91 @@ export function getErrorMessage(
   fallback = 'Ha ocurrido un error inesperado. Inténtalo de nuevo.',
 ): string {
   return error instanceof ApiError ? error.message : fallback;
+}
+
+/**
+ * Consejo para un 429 al hacer una acción del usuario («espera 30 s y vuelve a
+ * intentarlo»), o `null` si el error no es un 429.
+ *
+ * **Por qué existe.** El mensaje genérico del 429 ({@link rateLimitMessage},
+ * «Demasiados intentos…») es el adecuado en login, registro y correo, donde
+ * «intentos» son intentos de entrar. Desde que el servidor limita también las
+ * escrituras personales (`/api/users/me/**`: «Me gusta», «Mi lista»,
+ * valoraciones, gustos, perfil...; 60 por minuto y usuario, 429
+ * `RATE_LIMIT_EXCEEDED` con `Retry-After`), ese texto suelto confundía: quien da
+ * «Me gusta» muy deprisa leía «Demasiados intentos», sin saber qué no se había
+ * guardado y como si hubiera fallado una contraseña. Las pantallas lo componen
+ * con lo que no se pudo hacer (ver {@link actionErrorMessage}).
+ *
+ * Se decide por `status` y `code`, nunca por el texto:
+ * - 429 `RATE_LIMIT_EXCEEDED` de la propia petición: el usuario ha hecho
+ *   demasiados cambios seguidos, y se le dice.
+ * - Cualquier otro 429 (p. ej. el de la renovación de la sesión, que tiene su
+ *   propio límite por IP y no depende de lo que haga el usuario): solo la espera,
+ *   sin inventar un motivo.
+ *
+ * El texto se calcula una vez (no lleva cuenta atrás): un aviso que cambiara
+ * cada segundo se volvería a leer entero en los lectores de pantalla.
+ *
+ * @param error valor capturado en un `catch`
+ */
+export function rateLimitAdvice(error: unknown): string | null {
+  if (!(error instanceof ApiError) || error.status !== 429) return null;
+  // Sin `Retry-After` (o con 0) no se inventa un número.
+  const wait = error.retryAfterSeconds ? formatWaitTime(error.retryAfterSeconds) : 'unos instantes';
+  return error.code === 'RATE_LIMIT_EXCEEDED' && !error.fromSessionRefresh
+    ? `Has hecho demasiados cambios en poco tiempo: espera ${wait} y vuelve a intentarlo.`
+    : `Espera ${wait} y vuelve a intentarlo.`;
+}
+
+/**
+ * Mensaje de error de una acción del usuario con su contexto: ante un 429, «qué
+ * no se ha podido hacer» + {@link rateLimitAdvice}; ante cualquier otro error, lo
+ * mismo que {@link getErrorMessage} (el mensaje del `ApiError`, o `failure` si
+ * el error no viene de la API).
+ *
+ * @param error valor capturado en un `catch`
+ * @param failure qué no se ha podido hacer, como frase completa
+ *   («No se pudo guardar tu valoración.»); no debe acabar en «Inténtalo de
+ *   nuevo», que ya lo dice el consejo de la espera
+ */
+export function actionErrorMessage(error: unknown, failure: string): string {
+  const advice = rateLimitAdvice(error);
+  return advice ? `${failure} ${advice}` : getErrorMessage(error, failure);
+}
+
+/**
+ * Clave de aviso (`key` de `useToast`) que comparten todos los 429 del límite de
+ * escrituras personales: un aviso nuevo con esta clave SUSTITUYE al anterior en
+ * lugar de apilarse (ver `ToastProvider`).
+ */
+export const USER_WRITES_RATE_LIMIT_TOAST_KEY = 'rate-limit:user-writes';
+
+/** Clave de aviso de los 429 de la renovación de la sesión (otro contador, por IP: ver {@link rateLimitToastKey}). */
+export const SESSION_REFRESH_RATE_LIMIT_TOAST_KEY = 'rate-limit:session-refresh';
+
+/**
+ * Clave con la que se muestra el aviso de un error, para que uno nuevo del mismo
+ * límite sustituya al anterior; `undefined` si el error no es un 429 (cada fallo
+ * tiene su propio aviso, como siempre).
+ *
+ * **Por qué una sola clave para todas las escrituras personales, y no una por
+ * acción y título.** El servidor lleva UN contador por usuario para todas
+ * (`/api/users/me/**`: «Me gusta», «Mi lista», valoraciones, «Seguir viendo»...),
+ * así que todos sus 429 hablan de la misma espera. Con un aviso por acción, pulsar
+ * el corazón y luego «Mi lista» dejaba dos avisos con números distintos («espera
+ * 44 s», «espera 31 s») y el más antiguo ya mentía. Con una clave común solo queda
+ * el último, con la espera vigente para cualquier cambio. Lo que se pierde (que la
+ * acción anterior también falló) sigue a la vista: cada botón vuelve a su estado.
+ *
+ * La renovación de la sesión tiene su propio límite (por IP) y su propia espera:
+ * va con otra clave para no pisar la de las escrituras con un número que no es el suyo.
+ * Se decide por `status`, `code` y origen, nunca por el texto.
+ *
+ * @param error valor capturado en un `catch`
+ */
+export function rateLimitToastKey(error: unknown): string | undefined {
+  if (!(error instanceof ApiError) || error.status !== 429) return undefined;
+  if (error.fromSessionRefresh) return SESSION_REFRESH_RATE_LIMIT_TOAST_KEY;
+  return error.code === 'RATE_LIMIT_EXCEEDED' ? USER_WRITES_RATE_LIMIT_TOAST_KEY : undefined;
 }

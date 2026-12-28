@@ -39,7 +39,7 @@ class LoginCaptchaPolicyTest {
     void setUp() {
         clock = new AdjustableClock();
         RateLimitProperties.Rule rule = new RateLimitProperties.Rule(100, Duration.ofMinutes(1));
-        RateLimitProperties rateLimit = new RateLimitProperties(rule, rule, rule, rule, rule, rule, rule,
+        RateLimitProperties rateLimit = new RateLimitProperties(rule, rule, rule, rule, rule, rule, rule, rule, rule,
                 new RateLimitProperties.Lockout(MAX_FAILURES, WINDOW, 5, Duration.ofDays(30)), 1000);
         attempts = new LoginAttemptService(rateLimit, clock);
         policy = new LoginCaptchaPolicy(enabled(2, 3, 5), rateLimit, attempts, clock);
@@ -191,7 +191,7 @@ class LoginCaptchaPolicyTest {
     @Test
     void desactivadoNuncaSePideNiCuentaNada() {
         RateLimitProperties.Rule rule = new RateLimitProperties.Rule(100, Duration.ofMinutes(1));
-        RateLimitProperties rateLimit = new RateLimitProperties(rule, rule, rule, rule, rule, rule, rule,
+        RateLimitProperties rateLimit = new RateLimitProperties(rule, rule, rule, rule, rule, rule, rule, rule, rule,
                 new RateLimitProperties.Lockout(MAX_FAILURES, WINDOW, 5, Duration.ofDays(30)), 1000);
         CaptchaProperties disabled = new CaptchaProperties(false, null, null, null, Duration.ofSeconds(3),
                 Duration.ofSeconds(5), null, new CaptchaProperties.Login(1, 1, 1, WINDOW));

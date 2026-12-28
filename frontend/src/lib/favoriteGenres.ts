@@ -26,6 +26,22 @@ export const TASTES_SECTION_ID = 'tus-gustos';
 /** Enlace a «Tus gustos» del perfil: la página lleva el foco a la sección al llegar con este fragmento. */
 export const PROFILE_TASTES_PATH = `/perfil#${TASTES_SECTION_ID}`;
 
+/*
+ * Qué no se ha podido hacer cuando falla el `PUT` de los gustos. Solo se ven
+ * ante un 429 (delante de la espera, con `actionErrorMessage` de `lib/api.ts`):
+ * los demás errores ya traen su propio mensaje. Sin ellos, quien guardara justo
+ * tras hacer muchos cambios leería un «Demasiados intentos» sin saber qué falló.
+ */
+
+/** Al guardar los géneros elegidos (bienvenida y perfil). */
+export const TASTES_NOT_SAVED_MESSAGE = 'No se han guardado tus gustos.';
+
+/** Al quitar los gustos desde el perfil. */
+export const TASTES_NOT_REMOVED_MESSAGE = 'No se han quitado tus gustos.';
+
+/** Al contestar «Ahora no» o «Continuar» en la bienvenida (también es un `PUT`, con la lista vacía). */
+export const WELCOME_ANSWER_NOT_SAVED_MESSAGE = 'No se ha guardado tu respuesta.';
+
 /**
  * Estado de navegación que pide abrir YA el editor de «Tus gustos» al llegar a
  * {@link PROFILE_TASTES_PATH} (lo manda «Elegir mis géneros» de la portada, D-8).

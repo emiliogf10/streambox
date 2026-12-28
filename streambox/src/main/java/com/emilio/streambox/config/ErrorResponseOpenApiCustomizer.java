@@ -117,7 +117,7 @@ public class ErrorResponseOpenApiCustomizer implements GlobalOpenApiCustomizer {
      * @param openApi documento en el que se registra el esquema
      * @return referencia ({@code #/components/schemas/...}) al esquema
      */
-    private static String registerErrorResponseSchema(OpenAPI openApi) {
+    static String registerErrorResponseSchema(OpenAPI openApi) {
 
         boolean openapi31 = SpecVersion.V31 == openApi.getSpecVersion();
         ResolvedSchema resolved = ModelConverters.getInstance(openapi31)
@@ -140,11 +140,17 @@ public class ErrorResponseOpenApiCustomizer implements GlobalOpenApiCustomizer {
      * Si la respuesta es de error, le pone el cuerpo {@code ErrorResponse} y,
      * si es un 429, la cabecera {@code Retry-After}.
      *
+     * <p>
+     * Es visible en el paquete para que {@link UserWriteRateLimitOpenApiCustomizer}
+     * documente su 429 exactamente igual sin depender del orden en que springdoc
+     * ejecute los dos personalizadores.
+     * </p>
+     *
      * @param code           código de la respuesta ({@code "404"}, {@code "4XX"}, {@code "default"}...)
      * @param response       respuesta documentada
      * @param errorSchemaRef referencia al esquema {@code ErrorResponse}
      */
-    private static void documentIfError(String code, ApiResponse response, String errorSchemaRef) {
+    static void documentIfError(String code, ApiResponse response, String errorSchemaRef) {
 
         // Una respuesta que es un $ref a components.responses no admite contenido propio.
         if (!isError(code) || response.get$ref() != null) {

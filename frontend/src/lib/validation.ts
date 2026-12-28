@@ -121,7 +121,8 @@ export type PasswordChangeErrors = Partial<Record<keyof PasswordChangeValues, st
  * que sea distinta de la actual. Lo que solo sabe él (que la actual sea la
  * correcta, que la nueva no sea común ni contenga tu usuario o correo) llega en
  * `validationErrors` y se pinta junto al campo. Comprobarlo aquí además ahorra
- * intentos: el servidor solo deja 5 fallos de la contraseña actual cada 15 minutos.
+ * intentos: cada 15 minutos el servidor solo deja 5 fallos de la contraseña actual
+ * y 10 intentos en total (ver `passwordRateLimitMessage` de `lib/profile.ts`).
  *
  * Las contraseñas nunca se recortan: los espacios cuentan.
  *

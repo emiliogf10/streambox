@@ -48,6 +48,10 @@ class RateLimitPropertiesValidationTest {
                     "streambox.security.rate-limit.password-reset.window=1h",
                     "streambox.security.rate-limit.password-reset-confirm.max-requests=20",
                     "streambox.security.rate-limit.password-reset-confirm.window=15m",
+                    "streambox.security.rate-limit.user-writes.max-requests=60",
+                    "streambox.security.rate-limit.user-writes.window=1m",
+                    "streambox.security.rate-limit.password-change-attempts.max-requests=10",
+                    "streambox.security.rate-limit.password-change-attempts.window=15m",
                     "streambox.security.rate-limit.lockout.max-failures=5",
                     "streambox.security.rate-limit.lockout.window=15m",
                     "streambox.security.rate-limit.lockout.max-known-ips=5",
@@ -154,6 +158,153 @@ class RateLimitPropertiesValidationTest {
         runner.withPropertyValues(
                         "streambox.security.rate-limit.max-keys=100000",
                         "streambox.security.rate-limit.password-reset-confirm.max-requests=0")
+                .run(context -> assertThat(context).hasFailed());
+    }
+
+    /** El límite de escrituras personales por usuario se enlaza con su nombre. */
+    @Test
+    void enlazaElLimiteDeEscriturasPorUsuario() {
+        runner.withPropertyValues("streambox.security.rate-limit.max-keys=100000").run(context -> {
+            assertThat(context).hasNotFailed();
+            RateLimitProperties properties = context.getBean(RateLimitProperties.class);
+            assertThat(properties.userWrites().maxRequests()).isEqualTo(60);
+            assertThat(properties.userWrites().window()).isEqualTo(Duration.ofMinutes(1));
+        });
+    }
+
+    /**
+     * La variable de entorno que usa el E2E ({@code frontend/playwright.config.ts})
+     * para subir este límite se enlaza con él: si se renombrara la propiedad,
+     * el E2E seguiría con 60 por minuto y fallaría con 429 en los flujos que
+     * escriben mucho, sin una pista clara.
+     */
+    @Test
+    void laVariableDeEntornoDelE2eEnlazaElLimiteDeEscriturasPorUsuario() {
+        runner.withPropertyValues("streambox.security.rate-limit.max-keys=100000")
+                .withInitializer(context -> context.getEnvironment().getPropertySources().addFirst(
+                        new SystemEnvironmentPropertySource(
+                                StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, Map.<String, Object>of(
+                                "STREAMBOX_SECURITY_RATE_LIMIT_USER_WRITES_MAX_REQUESTS", "1003"))))
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(RateLimitProperties.class).userWrites().maxRequests())
+                            .isEqualTo(1003);
+                });
+    }
+
+    /**
+     * Obligatorio y positivo, como los demás: a 0, o sin la regla, la
+     * aplicación no arranca, en vez de dejar las escrituras sin límite.
+     */
+    @Test
+    void unLimiteDeEscriturasPorUsuarioNoPositivoOAusenteImpideArrancar() {
+        runner.withPropertyValues(
+                        "streambox.security.rate-limit.max-keys=100000",
+                        "streambox.security.rate-limit.user-writes.max-requests=0")
+                .run(context -> assertThat(context).hasFailed());
+        new ApplicationContextRunner()
+                .withInitializer(context -> {
+                    var sources = context.getEnvironment().getPropertySources();
+                    sources.remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
+                    sources.remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
+                })
+                .withUserConfiguration(TestConfig.class)
+                .withPropertyValues(
+                        "streambox.security.rate-limit.max-keys=100000",
+                        "streambox.security.rate-limit.login.max-requests=10",
+                        "streambox.security.rate-limit.login.window=1m",
+                        "streambox.security.rate-limit.register.max-requests=5",
+                        "streambox.security.rate-limit.register.window=1h",
+                        "streambox.security.rate-limit.refresh.max-requests=30",
+                        "streambox.security.rate-limit.refresh.window=1m",
+                        "streambox.security.rate-limit.email-verification.max-requests=20",
+                        "streambox.security.rate-limit.email-verification.window=15m",
+                        "streambox.security.rate-limit.email-verification-resend.max-requests=5",
+                        "streambox.security.rate-limit.email-verification-resend.window=1h",
+                        "streambox.security.rate-limit.password-reset.max-requests=5",
+                        "streambox.security.rate-limit.password-reset.window=1h",
+                        "streambox.security.rate-limit.password-reset-confirm.max-requests=20",
+                        "streambox.security.rate-limit.password-reset-confirm.window=15m",
+                        // Presente a propósito: el fallo debe deberse solo a que falta user-writes.
+                        "streambox.security.rate-limit.password-change-attempts.max-requests=10",
+                        "streambox.security.rate-limit.password-change-attempts.window=15m",
+                        "streambox.security.rate-limit.lockout.max-failures=5",
+                        "streambox.security.rate-limit.lockout.window=15m",
+                        "streambox.security.rate-limit.lockout.max-known-ips=5",
+                        "streambox.security.rate-limit.lockout.known-ip-ttl=30d")
+                .run(context -> assertThat(context).hasFailed());
+    }
+
+    /** El tope de intentos de cambio de contraseña por usuario se enlaza con su nombre. */
+    @Test
+    void enlazaElTopeDeIntentosDeCambioDeContrasena() {
+        runner.withPropertyValues("streambox.security.rate-limit.max-keys=100000").run(context -> {
+            assertThat(context).hasNotFailed();
+            RateLimitProperties properties = context.getBean(RateLimitProperties.class);
+            assertThat(properties.passwordChangeAttempts().maxRequests()).isEqualTo(10);
+            assertThat(properties.passwordChangeAttempts().window()).isEqualTo(Duration.ofMinutes(15));
+        });
+    }
+
+    /**
+     * La variable de entorno documentada en {@code application.properties}
+     * para Docker y el E2E se enlaza con este tope (y no con el de fallos).
+     */
+    @Test
+    void laVariableDeEntornoEnlazaElTopeDeIntentosDeCambioDeContrasena() {
+        runner.withPropertyValues("streambox.security.rate-limit.max-keys=100000")
+                .withInitializer(context -> context.getEnvironment().getPropertySources().addFirst(
+                        new SystemEnvironmentPropertySource(
+                                StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, Map.<String, Object>of(
+                                "STREAMBOX_SECURITY_RATE_LIMIT_PASSWORD_CHANGE_ATTEMPTS_MAX_REQUESTS", "1004"))))
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    RateLimitProperties properties = context.getBean(RateLimitProperties.class);
+                    assertThat(properties.passwordChangeAttempts().maxRequests()).isEqualTo(1004);
+                    assertThat(properties.lockout().maxFailures()).isEqualTo(5);
+                });
+    }
+
+    /**
+     * Obligatorio y positivo: a 0, o sin la regla, la aplicación no arranca,
+     * en vez de dejar el cambio de contraseña sin tope (y abierto a quemar CPU
+     * con BCrypt).
+     */
+    @Test
+    void unTopeDeIntentosDeCambioDeContrasenaNoPositivoOAusenteImpideArrancar() {
+        runner.withPropertyValues(
+                        "streambox.security.rate-limit.max-keys=100000",
+                        "streambox.security.rate-limit.password-change-attempts.max-requests=0")
+                .run(context -> assertThat(context).hasFailed());
+        new ApplicationContextRunner()
+                .withInitializer(context -> {
+                    var sources = context.getEnvironment().getPropertySources();
+                    sources.remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
+                    sources.remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
+                })
+                .withUserConfiguration(TestConfig.class)
+                .withPropertyValues(
+                        "streambox.security.rate-limit.max-keys=100000",
+                        "streambox.security.rate-limit.login.max-requests=10",
+                        "streambox.security.rate-limit.login.window=1m",
+                        "streambox.security.rate-limit.register.max-requests=5",
+                        "streambox.security.rate-limit.register.window=1h",
+                        "streambox.security.rate-limit.refresh.max-requests=30",
+                        "streambox.security.rate-limit.refresh.window=1m",
+                        "streambox.security.rate-limit.email-verification.max-requests=20",
+                        "streambox.security.rate-limit.email-verification.window=15m",
+                        "streambox.security.rate-limit.email-verification-resend.max-requests=5",
+                        "streambox.security.rate-limit.email-verification-resend.window=1h",
+                        "streambox.security.rate-limit.password-reset.max-requests=5",
+                        "streambox.security.rate-limit.password-reset.window=1h",
+                        "streambox.security.rate-limit.password-reset-confirm.max-requests=20",
+                        "streambox.security.rate-limit.password-reset-confirm.window=15m",
+                        "streambox.security.rate-limit.user-writes.max-requests=60",
+                        "streambox.security.rate-limit.user-writes.window=1m",
+                        "streambox.security.rate-limit.lockout.max-failures=5",
+                        "streambox.security.rate-limit.lockout.window=15m",
+                        "streambox.security.rate-limit.lockout.max-known-ips=5",
+                        "streambox.security.rate-limit.lockout.known-ip-ttl=30d")
                 .run(context -> assertThat(context).hasFailed());
     }
 

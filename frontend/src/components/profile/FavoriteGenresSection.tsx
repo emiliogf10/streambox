@@ -9,9 +9,11 @@ import { GenrePicker } from '../GenrePicker';
 import { useToast } from '../../context/ToastContext';
 import { useFavoriteGenres, useGenreOptions, useSaveFavoriteGenres } from '../../hooks/useFavoriteGenres';
 import { useToastAfterDialog } from '../../hooks/useToastAfterDialog';
-import { ApiError, getErrorMessage } from '../../lib/api';
+import { ApiError, actionErrorMessage } from '../../lib/api';
 import {
   GENRE_SHORTAGE_LIKES_HINT,
+  TASTES_NOT_REMOVED_MESSAGE,
+  TASTES_NOT_SAVED_MESSAGE,
   TASTES_SECTION_ID,
   canSaveGenreSelection,
   formatGenreNames,
@@ -109,7 +111,7 @@ function TastesEditor({ current, onClose }: TastesEditorProps) {
         options.reload();
         pickerRef.current?.focus();
       } else {
-        setFormError(getErrorMessage(error));
+        setFormError(actionErrorMessage(error, TASTES_NOT_SAVED_MESSAGE));
       }
     }
   };
@@ -272,7 +274,7 @@ export function FavoriteGenresSection() {
       setFocusRequest({ target: 'heading' });
     } catch (error) {
       if (error instanceof ApiError && error.sessionExpired) return;
-      setRemoveError(getErrorMessage(error));
+      setRemoveError(actionErrorMessage(error, TASTES_NOT_REMOVED_MESSAGE));
     }
   };
 

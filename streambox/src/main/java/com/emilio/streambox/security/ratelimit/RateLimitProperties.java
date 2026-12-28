@@ -10,8 +10,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
 /**
- * Límites contra el abuso de los endpoints públicos
- * ({@code streambox.security.rate-limit.*}). Los valores por defecto están en
+ * Límites contra el abuso de los endpoints públicos y de las escrituras
+ * personales de cada usuario ({@code streambox.security.rate-limit.*}). Los valores por defecto están en
  * {@code application.properties}.
  *
  * @param login    límite de intentos de login por IP
@@ -40,11 +40,33 @@ import jakarta.validation.constraints.Positive;
  *                 imposible la fuerza bruta: limita el abuso (cada intento
  *                 consulta la base de datos y, con un token válido, calcula un
  *                 BCrypt)
+ * @param userWrites límite de escrituras personales ({@code /api/users/me} y
+ *                 {@code /api/users/me/**}, todo método salvo {@code GET},
+ *                 {@code HEAD}, {@code OPTIONS} y {@code TRACE}) <b>por
+ *                 usuario autenticado</b>, no por IP: un único contador
+ *                 compartido por valoraciones, «me gusta», progreso, favoritos,
+ *                 «Seguir viendo», gustos y perfil. El {@code PUT} del cambio
+ *                 de contraseña queda fuera (tiene sus propios límites,
+ *                 {@code passwordChangeAttempts} y el de fallos, y una sesión
+ *                 robada no debe poder bloquearlo). Impide que una
+ *                 cuenta (o una sesión robada) machaque la base de datos sin
+ *                 freno; ver {@link UserWriteRateLimitingFilter}
+ * @param passwordChangeAttempts límite de intentos de cambiar la contraseña
+ *                 ({@code PUT /api/users/me/password}) <b>por usuario</b>, sea
+ *                 cual sea su resultado (éxito, «igual que la actual», fallo de
+ *                 la contraseña actual o error de la política). Se comprueba
+ *                 antes de cualquier BCrypt: sin él, quien conoce la contraseña
+ *                 actual podía repetir el cambio sin fin y ocupar la CPU con
+ *                 BCrypt (el límite de fallos se vacía con cada acierto). Ver
+ *                 {@link PasswordChangeAttemptService}
  * @param lockout  bloqueo temporal de una cuenta tras varios logins fallidos
+ *                 (sus {@code maxFailures} y {@code window} también limitan los
+ *                 fallos de la contraseña actual en el cambio de contraseña)
  * @param maxKeys  tope de claves vivas <b>por contador</b> (cada contador en
  *                 memoria, el de login, el de registro, el de refresh, los dos
  *                 de la verificación del correo, los dos del restablecimiento
- *                 de contraseña, el de bloqueo por
+ *                 de contraseña, el de escrituras por usuario, los dos del
+ *                 cambio de contraseña, el de bloqueo por
  *                 cuenta, el de IP conocida y el de cookie de dispositivo, lo
  *                 aplica por separado). Al
  *                 llenarse se purgan las caducadas y, si sigue lleno, se
@@ -61,11 +83,15 @@ public record RateLimitProperties(
         @Valid @NotNull Rule emailVerificationResend,
         @Valid @NotNull Rule passwordReset,
         @Valid @NotNull Rule passwordResetConfirm,
+        @Valid @NotNull Rule userWrites,
+        @Valid @NotNull Rule passwordChangeAttempts,
         @Valid @NotNull Lockout lockout,
         @Positive int maxKeys) {
 
     /**
-     * @param maxRequests peticiones permitidas por IP dentro de la ventana
+     * @param maxRequests peticiones permitidas por clave (la IP o, en
+     *                    {@code userWrites} y {@code passwordChangeAttempts},
+     *                    el usuario) dentro de la ventana
      * @param window      duración de la ventana
      */
     public record Rule(@Positive int maxRequests, @NotNull Duration window) {

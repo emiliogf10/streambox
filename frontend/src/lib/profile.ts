@@ -128,16 +128,41 @@ export function usernameChangedMessage(username: string): string {
 export const PASSWORD_CHANGED =
   'Contraseña cambiada. Se han cerrado tus sesiones en otros navegadores y dispositivos; en este sigues dentro.';
 
+/*
+ * Qué no se ha podido hacer cuando falla el `PATCH /api/users/me`. Solo se ven
+ * ante un 429 (delante de la espera, con `actionErrorMessage` de `lib/api.ts`):
+ * los demás errores ya traen su propio mensaje.
+ */
+
+/** Al cambiar el nombre de usuario. */
+export const USERNAME_NOT_CHANGED_MESSAGE = 'No se ha cambiado tu nombre de usuario.';
+
+/** Al cambiar el icono de perfil. */
+export const AVATAR_NOT_CHANGED_MESSAGE = 'No se ha cambiado tu icono de perfil.';
+
 /**
- * Mensaje del 429 del cambio de contraseña (5 fallos de la contraseña actual
- * cada 15 minutos). Se calcula UNA vez al recibir el error (va en una región
- * `role="alert"`; si cambiara cada segundo se volvería a leer entero): la cuenta
- * atrás viva está en el botón.
+ * Mensaje del 429 del cambio de contraseña. Se calcula UNA vez al recibir el
+ * error (va en una región `role="alert"`; si cambiara cada segundo se volvería a
+ * leer entero): la cuenta atrás viva está en el botón.
+ *
+ * **Por qué es neutro («demasiados intentos de cambiar la contraseña») y no dice
+ * «contraseña actual incorrecta».** `PUT /api/users/me/password` tiene DOS
+ * límites por cuenta, y los dos responden el mismo 429 `RATE_LIMIT_EXCEEDED`:
+ * - 5 fallos de la contraseña actual cada 15 minutos;
+ * - 10 intentos en total cada 15 minutos, salgan bien o mal (frena, p. ej.,
+ *   cambiarla una y otra vez a la misma).
+ *
+ * Con el mismo `code` el frontend no sabe cuál de los dos ha saltado (y no se
+ * decide por el texto del servidor), así que afirmar que la contraseña actual
+ * era incorrecta podía ser mentira: quien la escribió bien diez veces lo leería.
+ * Sí puede decir de qué intentos se trata, porque esta ruta no comparte el
+ * límite general de escrituras personales («Me gusta», «Mi lista»...): ningún
+ * 429 de aquí viene de otra acción.
  *
  * @param seconds espera indicada por `Retry-After`, ya formateada; `undefined` si no vino
  */
 export function passwordRateLimitMessage(seconds?: string): string {
-  const intro = 'Demasiados intentos con una contraseña actual incorrecta.';
+  const intro = 'Demasiados intentos de cambiar la contraseña.';
   return seconds !== undefined
     ? `${intro} Podrás volver a intentarlo en ${seconds}.`
     : `${intro} Inténtalo de nuevo más tarde.`;

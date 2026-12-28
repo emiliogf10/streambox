@@ -50,6 +50,8 @@ class RateLimitingFilterTest {
                     new RateLimitProperties.Rule(1, Duration.ofHours(1)),
                     new RateLimitProperties.Rule(1, Duration.ofHours(1)),
                     new RateLimitProperties.Rule(1, Duration.ofMinutes(15)),
+                    new RateLimitProperties.Rule(1, Duration.ofMinutes(1)),
+                    new RateLimitProperties.Rule(1, Duration.ofMinutes(15)),
                     new RateLimitProperties.Lockout(5, Duration.ofMinutes(15), 5, Duration.ofDays(30)),
                     100_000),
             new MutableClock(),

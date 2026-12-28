@@ -67,6 +67,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 'Código RATE_LIMIT_EXCEEDED: demasiadas escrituras personales de esta cuenta (60 por minuto, con un
+            único contador por cuenta para todas las peticiones no seguras de /api/users/me y lo que cuelga de ella, salvo
+            PUT /api/users/me/password). La cabecera Retry-After indica los segundos que hay que esperar; la petición no se
+            ejecuta'
+          headers:
+            Retry-After:
+              description: Segundos que hay que esperar antes de volver a intentarlo (entero, mínimo 1).
+              required: true
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       security:
       - cookieAuth: []
       - bearerAuth: []
@@ -112,6 +129,23 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: 'Serie no encontrada: no existe o no tiene episodios, sin distinguir entre ambos casos'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 'Código RATE_LIMIT_EXCEEDED: demasiadas escrituras personales de esta cuenta (60 por minuto, con un
+            único contador por cuenta para todas las peticiones no seguras de /api/users/me y lo que cuelga de ella, salvo
+            PUT /api/users/me/password). La cabecera Retry-After indica los segundos que hay que esperar; la petición no se
+            ejecuta'
+          headers:
+            Retry-After:
+              description: Segundos que hay que esperar antes de volver a intentarlo (entero, mínimo 1).
+              required: true
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
           content:
             application/json:
               schema:
@@ -175,6 +209,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 'Código RATE_LIMIT_EXCEEDED: demasiadas escrituras personales de esta cuenta (60 por minuto, con un
+            único contador por cuenta para todas las peticiones no seguras de /api/users/me y lo que cuelga de ella, salvo
+            PUT /api/users/me/password). La cabecera Retry-After indica los segundos que hay que esperar; la petición no se
+            ejecuta'
+          headers:
+            Retry-After:
+              description: Segundos que hay que esperar antes de volver a intentarlo (entero, mínimo 1).
+              required: true
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       security:
       - cookieAuth: []
       - bearerAuth: []
@@ -220,6 +271,23 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Película no encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 'Código RATE_LIMIT_EXCEEDED: demasiadas escrituras personales de esta cuenta (60 por minuto, con un
+            único contador por cuenta para todas las peticiones no seguras de /api/users/me y lo que cuelga de ella, salvo
+            PUT /api/users/me/password). La cabecera Retry-After indica los segundos que hay que esperar; la petición no se
+            ejecuta'
+          headers:
+            Retry-After:
+              description: Segundos que hay que esperar antes de volver a intentarlo (entero, mínimo 1).
+              required: true
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
           content:
             application/json:
               schema:
@@ -330,6 +398,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 'Código RATE_LIMIT_EXCEEDED: demasiadas escrituras personales de esta cuenta (60 por minuto, con un
+            único contador por cuenta para todas las peticiones no seguras de /api/users/me y lo que cuelga de ella, salvo
+            PUT /api/users/me/password). La cabecera Retry-After indica los segundos que hay que esperar; la petición no se
+            ejecuta'
+          headers:
+            Retry-After:
+              description: Segundos que hay que esperar antes de volver a intentarlo (entero, mínimo 1).
+              required: true
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       security:
       - cookieAuth: []
       - bearerAuth: []
@@ -435,6 +520,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 'Código RATE_LIMIT_EXCEEDED: demasiadas escrituras personales de esta cuenta (60 por minuto, con un
+            único contador por cuenta para todas las peticiones no seguras de /api/users/me y lo que cuelga de ella, salvo
+            PUT /api/users/me/password). La cabecera Retry-After indica los segundos que hay que esperar; la petición no se
+            ejecuta'
+          headers:
+            Retry-After:
+              description: Segundos que hay que esperar antes de volver a intentarlo (entero, mínimo 1).
+              required: true
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       security:
       - cookieAuth: []
       - bearerAuth: []
@@ -466,7 +568,7 @@ paths:
             gasta uno de los 5 intentos). Código VALIDATION_ERROR: datos no válidos, con un mensaje por campo en validationErrors:
             currentPassword vacía o de más de 1024 caracteres; newPassword que no cumple la política (12 a 64 caracteres,
             como mucho 72 bytes, no común, sin el nombre de usuario ni la parte del email anterior a la @) o igual a la actual.
-            Los errores de la política no gastan intento'
+            Los errores de la política no gastan ninguno de los 5 fallos (sí cuentan en el tope de 10 intentos)'
           content:
             application/json:
               schema:
@@ -485,8 +587,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '429':
-          description: 'Código RATE_LIMIT_EXCEEDED: demasiados intentos con la contraseña actual incorrecta (5 cada 15 minutos
-            por cuenta); la cabecera Retry-After indica los segundos que hay que esperar. No bloquea el login'
+          description: 'Código RATE_LIMIT_EXCEEDED: demasiados intentos de cambiar la contraseña (10 cada 15 minutos por cuenta,
+            sea cual sea el resultado) o demasiados con la contraseña actual incorrecta (5 cada 15 minutos). La cabecera Retry-After
+            indica los segundos que hay que esperar. No bloquea el login'
           headers:
             Retry-After:
               description: Segundos que hay que esperar antes de volver a intentarlo (entero, mínimo 1).
@@ -545,6 +648,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 'Código RATE_LIMIT_EXCEEDED: demasiadas escrituras personales de esta cuenta (60 por minuto, con un
+            único contador por cuenta para todas las peticiones no seguras de /api/users/me y lo que cuelga de ella, salvo
+            PUT /api/users/me/password). La cabecera Retry-After indica los segundos que hay que esperar; la petición no se
+            ejecuta'
+          headers:
+            Retry-After:
+              description: Segundos que hay que esperar antes de volver a intentarlo (entero, mínimo 1).
+              required: true
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       security:
       - cookieAuth: []
       - bearerAuth: []
@@ -580,6 +700,23 @@ paths:
         '403':
           description: 'Código CSRF_REJECTED: la petición se autentica por la cookie streambox_token y le falta la cabecera
             X-Requested-With: StreamBox (defensa CSRF). Con Authorization: Bearer no se exige'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 'Código RATE_LIMIT_EXCEEDED: demasiadas escrituras personales de esta cuenta (60 por minuto, con un
+            único contador por cuenta para todas las peticiones no seguras de /api/users/me y lo que cuelga de ella, salvo
+            PUT /api/users/me/password). La cabecera Retry-After indica los segundos que hay que esperar; la petición no se
+            ejecuta'
+          headers:
+            Retry-After:
+              description: Segundos que hay que esperar antes de volver a intentarlo (entero, mínimo 1).
+              required: true
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
           content:
             application/json:
               schema:
@@ -630,6 +767,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 'Código RATE_LIMIT_EXCEEDED: demasiadas escrituras personales de esta cuenta (60 por minuto, con un
+            único contador por cuenta para todas las peticiones no seguras de /api/users/me y lo que cuelga de ella, salvo
+            PUT /api/users/me/password). La cabecera Retry-After indica los segundos que hay que esperar; la petición no se
+            ejecuta'
+          headers:
+            Retry-After:
+              description: Segundos que hay que esperar antes de volver a intentarlo (entero, mínimo 1).
+              required: true
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       security:
       - cookieAuth: []
       - bearerAuth: []
@@ -665,6 +819,23 @@ paths:
         '403':
           description: 'Código CSRF_REJECTED: la petición se autentica por la cookie streambox_token y le falta la cabecera
             X-Requested-With: StreamBox (defensa CSRF). Con Authorization: Bearer no se exige'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 'Código RATE_LIMIT_EXCEEDED: demasiadas escrituras personales de esta cuenta (60 por minuto, con un
+            único contador por cuenta para todas las peticiones no seguras de /api/users/me y lo que cuelga de ella, salvo
+            PUT /api/users/me/password). La cabecera Retry-After indica los segundos que hay que esperar; la petición no se
+            ejecuta'
+          headers:
+            Retry-After:
+              description: Segundos que hay que esperar antes de volver a intentarlo (entero, mínimo 1).
+              required: true
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
           content:
             application/json:
               schema:
@@ -750,6 +921,23 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: La cuenta ya no existe (se borró durante la petición)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 'Código RATE_LIMIT_EXCEEDED: demasiadas escrituras personales de esta cuenta (60 por minuto, con un
+            único contador por cuenta para todas las peticiones no seguras de /api/users/me y lo que cuelga de ella, salvo
+            PUT /api/users/me/password). La cabecera Retry-After indica los segundos que hay que esperar; la petición no se
+            ejecuta'
+          headers:
+            Retry-After:
+              description: Segundos que hay que esperar antes de volver a intentarlo (entero, mínimo 1).
+              required: true
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
           content:
             application/json:
               schema:
@@ -1404,6 +1592,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 'Código RATE_LIMIT_EXCEEDED: demasiadas escrituras personales de esta cuenta (60 por minuto, con un
+            único contador por cuenta para todas las peticiones no seguras de /api/users/me y lo que cuelga de ella, salvo
+            PUT /api/users/me/password). La cabecera Retry-After indica los segundos que hay que esperar; la petición no se
+            ejecuta'
+          headers:
+            Retry-After:
+              description: Segundos que hay que esperar antes de volver a intentarlo (entero, mínimo 1).
+              required: true
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       security:
       - cookieAuth: []
       - bearerAuth: []
@@ -1438,6 +1643,23 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: La película no existe o no está en mi lista
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 'Código RATE_LIMIT_EXCEEDED: demasiadas escrituras personales de esta cuenta (60 por minuto, con un
+            único contador por cuenta para todas las peticiones no seguras de /api/users/me y lo que cuelga de ella, salvo
+            PUT /api/users/me/password). La cabecera Retry-After indica los segundos que hay que esperar; la petición no se
+            ejecuta'
+          headers:
+            Retry-After:
+              description: Segundos que hay que esperar antes de volver a intentarlo (entero, mínimo 1).
+              required: true
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
           content:
             application/json:
               schema:
@@ -1487,6 +1709,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 'Código RATE_LIMIT_EXCEEDED: demasiadas escrituras personales de esta cuenta (60 por minuto, con un
+            único contador por cuenta para todas las peticiones no seguras de /api/users/me y lo que cuelga de ella, salvo
+            PUT /api/users/me/password). La cabecera Retry-After indica los segundos que hay que esperar; la petición no se
+            ejecuta'
+          headers:
+            Retry-After:
+              description: Segundos que hay que esperar antes de volver a intentarlo (entero, mínimo 1).
+              required: true
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       security:
       - cookieAuth: []
       - bearerAuth: []
@@ -1523,6 +1762,23 @@ paths:
         '404':
           description: 'La serie no estaba en mi lista: SERIES_NOT_IN_FAVORITES si es una serie con episodios; RESOURCE_NOT_FOUND
             ("Serie no encontrada") si no existe o no tiene episodios, sin distinguir entre ambos casos'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 'Código RATE_LIMIT_EXCEEDED: demasiadas escrituras personales de esta cuenta (60 por minuto, con un
+            único contador por cuenta para todas las peticiones no seguras de /api/users/me y lo que cuelga de ella, salvo
+            PUT /api/users/me/password). La cabecera Retry-After indica los segundos que hay que esperar; la petición no se
+            ejecuta'
+          headers:
+            Retry-After:
+              description: Segundos que hay que esperar antes de volver a intentarlo (entero, mínimo 1).
+              required: true
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
           content:
             application/json:
               schema:
@@ -1581,6 +1837,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 'Código RATE_LIMIT_EXCEEDED: demasiadas escrituras personales de esta cuenta (60 por minuto, con un
+            único contador por cuenta para todas las peticiones no seguras de /api/users/me y lo que cuelga de ella, salvo
+            PUT /api/users/me/password). La cabecera Retry-After indica los segundos que hay que esperar; la petición no se
+            ejecuta'
+          headers:
+            Retry-After:
+              description: Segundos que hay que esperar antes de volver a intentarlo (entero, mínimo 1).
+              required: true
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       security:
       - cookieAuth: []
       - bearerAuth: []
@@ -1630,6 +1903,23 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
           description: El título es ambiguo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 'Código RATE_LIMIT_EXCEEDED: demasiadas escrituras personales de esta cuenta (60 por minuto, con un
+            único contador por cuenta para todas las peticiones no seguras de /api/users/me y lo que cuelga de ella, salvo
+            PUT /api/users/me/password). La cabecera Retry-After indica los segundos que hay que esperar; la petición no se
+            ejecuta'
+          headers:
+            Retry-After:
+              description: Segundos que hay que esperar antes de volver a intentarlo (entero, mínimo 1).
+              required: true
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
           content:
             application/json:
               schema:
@@ -2516,6 +2806,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 'Código RATE_LIMIT_EXCEEDED: demasiadas escrituras personales de esta cuenta (60 por minuto, con un
+            único contador por cuenta para todas las peticiones no seguras de /api/users/me y lo que cuelga de ella, salvo
+            PUT /api/users/me/password). La cabecera Retry-After indica los segundos que hay que esperar; la petición no se
+            ejecuta'
+          headers:
+            Retry-After:
+              description: Segundos que hay que esperar antes de volver a intentarlo (entero, mínimo 1).
+              required: true
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       security:
       - cookieAuth: []
       - bearerAuth: []
@@ -2815,6 +3122,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 'Código RATE_LIMIT_EXCEEDED: demasiadas escrituras personales de esta cuenta (60 por minuto, con un
+            único contador por cuenta para todas las peticiones no seguras de /api/users/me y lo que cuelga de ella, salvo
+            PUT /api/users/me/password). La cabecera Retry-After indica los segundos que hay que esperar; la petición no se
+            ejecuta'
+          headers:
+            Retry-After:
+              description: Segundos que hay que esperar antes de volver a intentarlo (entero, mínimo 1).
+              required: true
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       security:
       - cookieAuth: []
       - bearerAuth: []
@@ -2862,6 +3186,23 @@ paths:
         '403':
           description: 'Código CSRF_REJECTED: la petición se autentica por la cookie streambox_token y le falta la cabecera
             X-Requested-With: StreamBox (defensa CSRF). Con Authorization: Bearer no se exige'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 'Código RATE_LIMIT_EXCEEDED: demasiadas escrituras personales de esta cuenta (60 por minuto, con un
+            único contador por cuenta para todas las peticiones no seguras de /api/users/me y lo que cuelga de ella, salvo
+            PUT /api/users/me/password). La cabecera Retry-After indica los segundos que hay que esperar; la petición no se
+            ejecuta'
+          headers:
+            Retry-After:
+              description: Segundos que hay que esperar antes de volver a intentarlo (entero, mínimo 1).
+              required: true
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
           content:
             application/json:
               schema:
@@ -3527,6 +3868,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 'Código RATE_LIMIT_EXCEEDED: demasiadas escrituras personales de esta cuenta (60 por minuto, con un
+            único contador por cuenta para todas las peticiones no seguras de /api/users/me y lo que cuelga de ella, salvo
+            PUT /api/users/me/password). La cabecera Retry-After indica los segundos que hay que esperar; la petición no se
+            ejecuta'
+          headers:
+            Retry-After:
+              description: Segundos que hay que esperar antes de volver a intentarlo (entero, mínimo 1).
+              required: true
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       security:
       - cookieAuth: []
       - bearerAuth: []
@@ -3565,6 +3923,23 @@ paths:
         '403':
           description: 'Código CSRF_REJECTED: la petición se autentica por la cookie streambox_token y le falta la cabecera
             X-Requested-With: StreamBox (defensa CSRF). Con Authorization: Bearer no se exige'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 'Código RATE_LIMIT_EXCEEDED: demasiadas escrituras personales de esta cuenta (60 por minuto, con un
+            único contador por cuenta para todas las peticiones no seguras de /api/users/me y lo que cuelga de ella, salvo
+            PUT /api/users/me/password). La cabecera Retry-After indica los segundos que hay que esperar; la petición no se
+            ejecuta'
+          headers:
+            Retry-After:
+              description: Segundos que hay que esperar antes de volver a intentarlo (entero, mínimo 1).
+              required: true
+              schema:
+                type: integer
+                format: int32
+                minimum: 1
           content:
             application/json:
               schema:
@@ -4777,8 +5152,10 @@ components:
             (este error también va en JSON).
 
             - RATE_LIMIT_EXCEEDED (429): demasiadas peticiones de login, registro, renovación de sesión (POST /api/auth/refresh),
-            verificación del correo o restablecimiento de la contraseña desde la misma IP, o demasiados intentos con la contraseña
-            actual incorrecta en PUT /api/users/me/password (por cuenta: 5 cada 15 minutos); ver la cabecera Retry-After.
+            verificación del correo o restablecimiento de la contraseña desde la misma IP, o demasiados intentos en PUT /api/users/me/password
+            (por cuenta: 10 cada 15 minutos sea cual sea el resultado, o 5 cada 15 minutos con la contraseña actual incorrecta),
+            o demasiadas escrituras personales de la misma cuenta (60 por minuto en las peticiones no seguras de /api/users/me
+            y lo que cuelga de ella, salvo PUT /api/users/me/password); ver la cabecera Retry-After.
 
             - ACCOUNT_LOCKED (429): la cuenta está bloqueada temporalmente por logins fallidos; ver la cabecera Retry-After.
 

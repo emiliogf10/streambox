@@ -34,10 +34,16 @@ import jakarta.persistence.PersistenceContext;
  *
  * <h2>Qué hace, en orden</h2>
  * <ol>
+ *   <li>Apunta el intento en el tope de intentos totales por cuenta
+ *       ({@link PasswordChangeAttemptService#acquireAttempt(Long)}: 10 cada 15
+ *       minutos, cualquiera que sea el resultado). Va lo primero, antes de
+ *       cualquier BCrypt: si no, quien conoce la contraseña podía repetir el
+ *       cambio sin fin (p. ej. con la nueva igual a la actual, que no cuenta
+ *       como fallo) y ocupar la CPU.</li>
  *   <li>Comprueba la contraseña nueva con la {@link PasswordPolicy} (contra el
- *       nombre y el email de la cuenta). No gasta intento: no revela nada de
+ *       nombre y el email de la cuenta). No gasta un fallo: no revela nada de
  *       la contraseña actual.</li>
- *   <li>Reserva un intento ({@link PasswordChangeAttemptService}: 5 fallos
+ *   <li>Reserva un fallo ({@link PasswordChangeAttemptService}: 5 fallos
  *       cada 15 minutos por cuenta) y compara la contraseña actual con BCrypt.
  *       Sin ese límite, quien robara una sesión podría adivinar la contraseña
  *       por fuerza bruta desde ella.</li>
@@ -127,7 +133,7 @@ public class PasswordChangeService {
      *
      * @param userRepository      repositorio de usuarios
      * @param passwordEncoder     BCrypt
-     * @param attemptService      límite de intentos con la contraseña actual incorrecta
+     * @param attemptService      límites de intentos totales y de fallos de la contraseña actual
      * @param refreshTokenService revoca las sesiones y abre la nueva
      * @param jwtService          emite el JWT de acceso de la sesión actual
      * @param loginAttemptService olvida las «IPs conocidas» de la cuenta tras el cambio
@@ -168,11 +174,15 @@ public class PasswordChangeService {
      * @throws InvalidParameterException          si la nueva no cumple la política
      *         o es igual a la actual (400 en {@code newPassword})
      * @throws CurrentPasswordIncorrectException  si la actual no es correcta (400)
-     * @throws TooManyRequestsException           si se han agotado los intentos (429)
+     * @throws TooManyRequestsException           si se han agotado los intentos
+     *         totales o los fallos de la contraseña actual (429)
      * @throws UserNotFoundException              si la cuenta ya no existe
      */
     public SessionTokens changePassword(Long userId, String currentPassword, String newPassword,
             String clientIp) {
+
+        // Lo primero: el tope de intentos totales no debe costar ni un BCrypt.
+        attemptService.acquireAttempt(userId);
 
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException("Usuario no encontrado"));

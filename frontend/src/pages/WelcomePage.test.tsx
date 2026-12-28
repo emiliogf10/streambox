@@ -372,6 +372,43 @@ describe('Sin géneros y errores', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Portada' })).toBeInTheDocument();
   });
 
+  it('429 al guardar (límite de escrituras): dice que no se guardaron tus gustos y cuánto esperar', async () => {
+    const { user } = renderWelcome({
+      routes: {
+        [SAVE_FAVORITE_GENRES]: () => errorResponse(429, 'RATE_LIMIT_EXCEEDED', 'x', {}, { 'Retry-After': '30' }),
+      },
+    });
+    const group = await picker();
+    for (const name of ['Acción', 'Animación', 'Ciencia ficción']) {
+      await user.click(within(group).getByRole('checkbox', { name }));
+    }
+
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+
+    expect(
+      await screen.findByText(
+        'No se han guardado tus gustos. Has hecho demasiados cambios en poco tiempo: espera 30 s y vuelve a intentarlo.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continuar sin guardar' })).toBeInTheDocument();
+  });
+
+  it('429 al pulsar «Ahora no»: dice que no se guardó la respuesta (no habla de gustos que no se eligieron)', async () => {
+    const { user } = renderWelcome({
+      routes: { [SAVE_FAVORITE_GENRES]: () => errorResponse(429, 'RATE_LIMIT_EXCEEDED', 'x') },
+    });
+    await picker();
+
+    await user.click(screen.getByRole('button', { name: 'Ahora no' }));
+
+    expect(
+      await screen.findByText(
+        'No se ha guardado tu respuesta. Has hecho demasiados cambios en poco tiempo: espera unos instantes y vuelve a intentarlo.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('ruta:/bienvenida')).toBeInTheDocument();
+  });
+
   it('«Continuar sin guardar» lleva al destino y no vuelve a preguntar en esta visita', async () => {
     // Red caída: `fetch` rechaza.
     const { user } = renderWelcome({

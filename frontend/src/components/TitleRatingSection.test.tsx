@@ -302,6 +302,38 @@ describe('TitleRatingSection: poner, cambiar y quitar la nota', () => {
     expect(screen.queryByText(ratingSavedMessage(1))).not.toBeInTheDocument();
   });
 
+  it('429 al guardar (límite de escrituras): dice que no se guardó la valoración y cuánto esperar; la elegida sigue marcada', async () => {
+    const user = await renderLoaded(makeTitleRating({ average: 3, count: 1, userRating: 3 }), {
+      [PUT_MOVIE]: () => errorResponse(429, 'RATE_LIMIT_EXCEEDED', 'x', {}, { 'Retry-After': '30' }),
+    });
+
+    await user.click(star('5 estrellas'));
+    await user.click(saveButton());
+
+    expect(
+      await screen.findByText(
+        'No se pudo guardar tu valoración. Has hecho demasiados cambios en poco tiempo: espera 30 s y vuelve a intentarlo.',
+      ),
+    ).toBeInTheDocument();
+    expect(star('5 estrellas')).toBeChecked();
+    expectButtonAvailable(saveButton());
+  });
+
+  it('429 al quitar la nota: dice que no se quitó y cuánto esperar; la nota sigue', async () => {
+    const user = await renderLoaded(makeTitleRating({ average: 3, count: 1, userRating: 3 }), {
+      [DELETE_MOVIE]: () => errorResponse(429, 'RATE_LIMIT_EXCEEDED', 'x', {}, { 'Retry-After': '30' }),
+    });
+
+    await user.click(removeButton()!);
+
+    expect(
+      await screen.findByText(
+        'No se pudo quitar tu valoración. Has hecho demasiados cambios en poco tiempo: espera 30 s y vuelve a intentarlo.',
+      ),
+    ).toBeInTheDocument();
+    expect(star('3 estrellas')).toBeChecked();
+  });
+
   it('si falla al quitar (red caída): avisa y la nota sigue', async () => {
     const user = await renderLoaded(makeTitleRating({ average: 3, count: 1, userRating: 3 }), {
       [DELETE_MOVIE]: () => Promise.reject(new TypeError('Failed to fetch')),

@@ -37,8 +37,9 @@ import {
  *    toca PostgreSQL.
  *  - `JWT_SECRET`: secreto propio de la suite (no el del desarrollador).
  *  - `ADMIN_*`: el administrador con el que se siembra el catálogo.
- *  - `STREAMBOX_SECURITY_RATE_LIMIT_*`: límites por IP muy altos (todos los
- *    tests salen de 127.0.0.1) y bloqueo de cuenta en 5 fallos para poder
+ *  - `STREAMBOX_SECURITY_RATE_LIMIT_*`: límites por IP (todos los tests salen
+ *    de 127.0.0.1) y por usuario (escrituras personales) muy altos, y bloqueo
+ *    de cuenta en 5 fallos para poder
  *    provocar un 429 real. Solo afecta a este proceso efímero, no a producción.
  *  - `STREAMBOX_EMAIL_*` y `STREAMBOX_PUBLIC_URL`: sin límite silencioso de
  *    reenvíos y con los enlaces de los correos apuntando a este Vite. Con el
@@ -156,6 +157,10 @@ export default defineConfig({
         STREAMBOX_SECURITY_RATE_LIMIT_LOGIN_MAX_REQUESTS: '100000',
         STREAMBOX_SECURITY_RATE_LIMIT_REGISTER_MAX_REQUESTS: '100000',
         STREAMBOX_SECURITY_RATE_LIMIT_REFRESH_MAX_REQUESTS: '100000',
+        // Escrituras personales (`/api/users/me/**`: «Me gusta», «Mi lista», valoraciones, progreso, perfil...):
+        // 60 por minuto y USUARIO. Un test que siembra datos por la API o pulsa muchos botones seguidos con la
+        // misma cuenta lo superaría y fallaría con un 429 que no tiene que ver con lo que comprueba.
+        STREAMBOX_SECURITY_RATE_LIMIT_USER_WRITES_MAX_REQUESTS: '100000',
         STREAMBOX_SECURITY_RATE_LIMIT_LOCKOUT_MAX_FAILURES: String(LOCKOUT_MAX_FAILURES),
         // Verificación del correo: todos los tests confirman su cuenta (y algunos piden reenvíos) desde
         // 127.0.0.1, así que los límites por IP de confirmar y reenviar se suben como los demás...

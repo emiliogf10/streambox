@@ -267,6 +267,24 @@ describe('ContinueWatchingRow', () => {
     expect(links[0]).toHaveAccessibleName(/^Reanudar Interstellar/);
   });
 
+  it('429 al quitar (límite de escrituras): la tarjeta vuelve y el aviso dice qué no se hizo y cuánto esperar, una sola vez «intentar»', async () => {
+    const user = renderRow([movie, episode], {
+      'DELETE /api/users/me/continue-watching/movies/7': () =>
+        errorResponse(429, 'RATE_LIMIT_EXCEEDED', 'x', {}, { 'Retry-After': '15' }),
+    });
+    const row = await screen.findByRole('region', { name: 'Seguir viendo' });
+
+    await user.click(within(row).getByRole('button', { name: 'Quitar Interstellar de Seguir viendo' }));
+
+    // Antes el texto de reserva acababa en «Inténtalo de nuevo.» y, con la espera detrás, lo habría dicho dos veces.
+    expect(
+      await screen.findByText(
+        'No se pudo quitar «Interstellar» de Seguir viendo. Has hecho demasiados cambios en poco tiempo: espera 15 s y vuelve a intentarlo.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(row).getAllByRole('link')[0]).toHaveAccessibleName(/^Reanudar Interstellar/);
+  });
+
   it('si no se puede cargar, lo dice dentro de la fila con «Reintentar»', async () => {
     renderRow([], { [CONTINUE_WATCHING]: () => errorResponse(500, 'INTERNAL_ERROR', 'Fallo.') });
 

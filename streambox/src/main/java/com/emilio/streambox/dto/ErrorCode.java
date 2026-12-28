@@ -76,8 +76,14 @@ public enum ErrorCode {
     /**
      * Se ha superado el límite de peticiones permitido desde una misma IP
      * (login, registro o renovación de sesión con {@code POST /api/auth/refresh})
-     * o, por cuenta, el de intentos con la contraseña actual incorrecta al
-     * cambiarla ({@code PUT /api/users/me/password}). Va con la cabecera
+     * o, por cuenta, uno de los dos del cambio de contraseña
+     * ({@code PUT /api/users/me/password}): el tope de intentos totales, sea
+     * cual sea su resultado, o el de intentos con la contraseña actual
+     * incorrecta; o también, por cuenta, el límite general de escrituras
+     * personales ({@code UserWriteRateLimitingFilter}: 60 por minuto en las
+     * escrituras de {@code /api/users/me/**} salvo
+     * {@code PUT /api/users/me/password}; la cifra sale de
+     * {@code streambox.security.rate-limit.user-writes.*}). Va con la cabecera
      * {@code Retry-After}.
      */
     RATE_LIMIT_EXCEEDED,
